@@ -678,6 +678,16 @@ color: #B71C1C;
   color: #666;
 }
 
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.auth-form[aria-busy='true'] {
+  cursor: progress;
+}
+
 .auth-hint {
   margin: 0;
   font-size: 12px;

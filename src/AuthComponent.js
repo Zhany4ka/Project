@@ -53,12 +53,18 @@ function AuthComponent({ onLogin, onRegister }) {
     }
   };
 
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    submit();
+  };
+
   return (
     <div id="authContainer">
       <h2>Добро пожаловать!</h2>
       <p className="auth-subtitle">
         {isRegister ? 'Новый локальный аккаунт' : 'Вход в локальный аккаунт'}
       </p>
+      <form className="auth-form" onSubmit={handleSubmit} aria-busy={busy} noValidate>
       <div className="inputWrapper">
         <span className="inputIcon" aria-hidden="true">👤</span>
         <input
@@ -105,12 +111,13 @@ function AuthComponent({ onLogin, onRegister }) {
           {error}
         </p>
       )}
-      <button type="button" className="auth-primary" onClick={submit} disabled={busy}>
+      <button type="submit" className="auth-primary" disabled={busy}>
         {isRegister ? 'Зарегистрироваться' : 'Войти'}
       </button>
       <button type="button" className="auth-switch" onClick={switchMode} disabled={busy}>
         {isRegister ? 'У меня уже есть аккаунт' : 'Создать аккаунт'}
       </button>
+      </form>
       <div className="footer">
         <a href="https://github.com/Zhany4ka/Project" target="_blank" rel="noopener noreferrer" className="githubLink">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" className="bi bi-github" viewBox="0 0 16 16" aria-hidden="true">

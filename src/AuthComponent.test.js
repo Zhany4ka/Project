@@ -200,3 +200,33 @@ test('ignores a second click while credentials are being verified', async () => 
 
   await waitFor(() => expect(onLogin).toHaveBeenCalledTimes(1), { timeout: 5000 });
 });
+
+test('submits the form when Enter is pressed and reports the busy state', async () => {
+  localStorage.setItem('user_Alice', 'plain-legacy-password');
+  const onLogin = jest.fn();
+  render(<AuthComponent onLogin={onLogin} onRegister={jest.fn()} />);
+
+  fillUsername('Alice');
+  fillPasswords('plain-legacy-password');
+  const form = document.querySelector('form');
+  expect(form).not.toBeNull();
+
+  fireEvent.submit(form);
+  expect(form).toHaveAttribute('aria-busy', 'true');
+  expect(screen.getByRole('button', { name: 'Войти' })).toBeDisabled();
+
+  await waitFor(() => expect(onLogin).toHaveBeenCalledWith('Alice'), { timeout: 5000 });
+});
+
+test('submits the form in registration mode and shows a mismatch error', async () => {
+  const onRegister = jest.fn();
+  render(<AuthComponent onLogin={jest.fn()} onRegister={onRegister} />);
+
+  goToRegister();
+  fillUsername('Bob');
+  fillPasswords(PASSWORD, 'different-password');
+  fireEvent.submit(document.querySelector('form'));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Пароли не совпадают.');
+  expect(onRegister).not.toHaveBeenCalled();
+});
