@@ -152,10 +152,15 @@ export function Message({
     <div className={`message outgoing ${isTargeted ? 'flashing-message' : ''}`} ref={messageRef} onContextMenu={handleRightClick}>
       <span className="sender">{message.sender}:</span>
       {message.replyTo && (
-        <div className="replied-message" onClick={() => goToOriginalMessage(message.replyTo)}>
+        <button
+          type="button"
+          className="replied-message"
+          onClick={() => goToOriginalMessage(message.replyTo)}
+          aria-label={`Перейти к исходному сообщению от ${message.replyTo.sender}`}
+        >
           <span className="replied-sender">{message.replyTo.sender}: </span>
           {message.replyTo.text}
-        </div>
+        </button>
       )}
       <span>{message.text}</span>
       {message.file && <a href={message.file} target="_blank" rel="noreferrer" download={message.fileName}>📎</a>}

@@ -64,6 +64,21 @@ describe('rendering', () => {
     expect(container.querySelector('.message')).toHaveTextContent('<img src=x onerror=alert(1)>');
     expect(container.querySelector('.message img')).toBeNull();
   });
+
+  test('renders a reply preview as a button that navigates to the original', () => {
+    const replyTo = { id: 'orig', sender: 'Bob', text: 'Earlier message' };
+    const message = { ...ownMessage, replyTo };
+    renderMessage(message);
+
+    const preview = screen.getByRole('button', {
+      name: 'Перейти к исходному сообщению от Bob',
+    });
+    expect(preview).toHaveTextContent('Bob:');
+    expect(preview).toHaveTextContent('Earlier message');
+
+    fireEvent.click(preview);
+    expect(handlers.goToOriginalMessage).toHaveBeenCalledWith(replyTo);
+  });
 });
 
 describe('actions menu', () => {
