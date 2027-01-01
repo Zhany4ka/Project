@@ -16,7 +16,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import './App.css';
 
 function ChatComponent({ currentUser, onLogout }) {
-  const { messages, sendMessage, editMessage, deleteMessage } = useMessages();
+  const {
+    messages,
+    sendMessage,
+    editMessage,
+    deleteMessage,
+    deleteMessagesByAuthor,
+  } = useMessages();
   const [targetId, setTargetId] = useState(null);
   const targetTimer = useRef(null);
   const messagesRef = useRef(null);
@@ -26,6 +32,7 @@ function ChatComponent({ currentUser, onLogout }) {
   const [searchQuery, setSearchQuery] = useState('');
   const hasSearch = searchQuery.trim().length > 0;
   const visibleMessages = filterMessages(messages, searchQuery);
+  const ownMessageCount = messages.filter(message => message.sender === currentUser).length;
 
   useEffect(() => () => {
     clearTimeout(targetTimer.current);
@@ -170,6 +177,20 @@ function ChatComponent({ currentUser, onLogout }) {
     }
   };
 
+  const openClearOwnModal = () => {
+    if (ownMessageCount === 0) return;
+    openModal({
+      title: 'Очистить мои сообщения?',
+      body: `Будут удалены все ваши сообщения (${ownMessageCount}) из локальной истории. Действие нельзя отменить.`,
+      confirmLabel: 'Очистить',
+      danger: true,
+      onConfirm: () => {
+        const result = deleteMessagesByAuthor(currentUser);
+        return result.ok ? undefined : chatErrorMessage(result.error);
+      },
+    });
+  };
+
   const toggleDevTools = () => setShowDevTools((open) => !open);
 
   const openModal = (content) => {
@@ -239,6 +260,16 @@ const openCityModal = () => {
                     title="Скачать историю в формате JSON"
                 >
                     Экспорт
+                </button>
+                <button
+                    type="button"
+                    className="clear-own-button"
+                    onClick={openClearOwnModal}
+                    disabled={ownMessageCount === 0}
+                    aria-label="Очистить мои сообщения"
+                    title="Удалить все ваши сообщения из локальной истории"
+                >
+                    Очистить мои
                 </button>
             </div>
             {modal && (

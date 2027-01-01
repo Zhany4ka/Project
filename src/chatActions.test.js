@@ -509,3 +509,60 @@ test('explains when the browser cannot download files', () => {
   );
   expect(JSON.parse(localStorage.getItem(MESSAGES_STORAGE_KEY))).toHaveLength(1);
 });
+
+test('clears all own messages after confirmation and keeps other authors', () => {
+  seed([
+    message(),
+    message({ id: 'm2', sender: 'Bob', text: 'Keep me', timestamp: '2025-01-01T12:00:01.000Z' }),
+    message({ id: 'm3', text: 'Another own', timestamp: '2025-01-01T12:00:02.000Z' }),
+  ]);
+  render(<ChatComponent currentUser="Alice" />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Очистить мои сообщения' }));
+  const dialog = screen.getByRole('dialog', { name: 'Очистить мои сообщения?' });
+  expect(dialog).toHaveTextContent('Будут удалены все ваши сообщения (2)');
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Очистить' }));
+
+  expect(screen.getByText('Keep me')).toBeInTheDocument();
+  expect(screen.queryByText('Hello')).not.toBeInTheDocument();
+  expect(screen.queryByText('Another own')).not.toBeInTheDocument();
+  expect(savedMessages().map(item => item.id)).toEqual(['m2']);
+  expect(screen.getByRole('button', { name: 'Очистить мои сообщения' })).toBeDisabled();
+});
+
+test('disables clearing when the user has no messages and keeps history on cancel', () => {
+  seed([message({ id: 'm2', sender: 'Bob', text: 'Only Bob' })]);
+  const first = render(<ChatComponent currentUser="Alice" />);
+  expect(screen.getByRole('button', { name: 'Очистить мои сообщения' })).toBeDisabled();
+  first.unmount();
+
+  seed([message(), message({ id: 'm2', sender: 'Bob', text: 'Keep me', timestamp: '2025-01-01T12:00:01.000Z' })]);
+  render(<ChatComponent currentUser="Alice" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Очистить мои сообщения' }));
+  const dialog = screen.getByRole('dialog', { name: 'Очистить мои сообщения?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Отмена' }));
+
+  expect(screen.getByText('Hello')).toBeInTheDocument();
+  expect(savedMessages()).toHaveLength(2);
+});
+
+test('keeps the history and shows an inline error when clearing cannot be saved', () => {
+  seed([message(), message({ id: 'm2', sender: 'Bob', text: 'Keep me', timestamp: '2025-01-01T12:00:01.000Z' })]);
+  const setItemSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('QuotaExceededError');
+  });
+
+  render(<ChatComponent currentUser="Alice" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Очистить мои сообщения' }));
+  const dialog = screen.getByRole('dialog', { name: 'Очистить мои сообщения?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Очистить' }));
+
+  const stillOpen = screen.getByRole('dialog', { name: 'Очистить мои сообщения?' });
+  expect(within(stillOpen).getByRole('alert')).toHaveTextContent(
+    'Не удалось сохранить данные: локальное хранилище браузера недоступно или переполнено.',
+  );
+  expect(screen.getByText('Hello')).toBeInTheDocument();
+  expect(screen.getByText('Keep me')).toBeInTheDocument();
+  setItemSpy.mockRestore();
+});

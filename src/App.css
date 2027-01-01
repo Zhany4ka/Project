@@ -91,6 +91,26 @@ body {
   cursor: not-allowed;
 }
 
+.chat-toolbar .clear-own-button {
+  padding: 6px 10px;
+  border: 1px solid #e0b4b4;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #a61b1b;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.chat-toolbar .clear-own-button:hover:not(:disabled) {
+  background: #fdecea;
+}
+
+.chat-toolbar .clear-own-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 #messages {
   flex: 1;
   overflow-y: auto;
