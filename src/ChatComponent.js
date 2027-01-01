@@ -6,6 +6,7 @@ import DevToolsPanel from './components/DevToolsPanel';
 import { chatErrorMessage } from './messageRules';
 import { prepareAttachment } from './fileAttachments';
 import { copyText } from './clipboard';
+import { filterMessages } from './messageSearch';
 import { useChatSettings } from './hooks/useChatSettings';
 import { useMessages } from './hooks/useMessages';
 import { useWeather } from './hooks/useWeather';
@@ -20,6 +21,9 @@ function ChatComponent({ currentUser, onLogout }) {
   const previousMessageCount = useRef(messages.length);
   const copyTimer = useRef(null);
   const [copyStatus, setCopyStatus] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const hasSearch = searchQuery.trim().length > 0;
+  const visibleMessages = filterMessages(messages, searchQuery);
 
   useEffect(() => () => {
     clearTimeout(targetTimer.current);
@@ -178,6 +182,31 @@ const openCityModal = () => {
                 <h1 className="chat-title">Чат</h1>
                 <span className="current-user">Вы вошли как {currentUser}</span>
             </header>
+            <div className="chat-toolbar">
+                <input
+                    type="search"
+                    className="message-search"
+                    placeholder="Поиск по сообщениям"
+                    aria-label="Поиск по сообщениям"
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                />
+                {hasSearch && (
+                    <span className="search-summary" aria-live="polite">
+                        Найдено: {visibleMessages.length}
+                    </span>
+                )}
+                {hasSearch && (
+                    <button
+                        type="button"
+                        className="search-clear"
+                        onClick={() => setSearchQuery('')}
+                        aria-label="Очистить поиск"
+                    >
+                        ✖
+                    </button>
+                )}
+            </div>
             {modal && (
         <Modal
           title={modal.title}
@@ -213,8 +242,10 @@ const openCityModal = () => {
                 <div id="messages" role="log" aria-label="Сообщения" ref={messagesRef}>
                     {messages.length === 0 ? (
                         <p className="empty-history">Сообщений пока нет. Напишите первое сообщение.</p>
+                    ) : visibleMessages.length === 0 ? (
+                        <p className="empty-history">Ничего не найдено. Измените поисковый запрос.</p>
                     ) : (
-                        messages.map((message) => (
+                        visibleMessages.map((message) => (
                             <Message
                                 key={message.id}
                                 isTargeted={message.id === targetId}

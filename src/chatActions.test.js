@@ -380,6 +380,54 @@ test('explains when the browser refuses clipboard access', async () => {
   }
 });
 
+test('filters messages by text and author and reports the match count', () => {
+  seed([
+    message(),
+    message({ id: 'm2', sender: 'Bob', text: 'Lunch plans', timestamp: '2025-01-01T12:00:01.000Z' }),
+  ]);
+  render(<ChatComponent currentUser="Alice" />);
+  const search = screen.getByRole('searchbox', { name: 'Поиск по сообщениям' });
+
+  fireEvent.change(search, { target: { value: 'lunch' } });
+  expect(screen.getByText('Lunch plans')).toBeInTheDocument();
+  expect(screen.queryByText('Hello')).not.toBeInTheDocument();
+  expect(screen.getByText('Найдено: 1')).toBeInTheDocument();
+
+  fireEvent.change(search, { target: { value: 'alice' } });
+  expect(screen.getByText('Hello')).toBeInTheDocument();
+  expect(screen.queryByText('Lunch plans')).not.toBeInTheDocument();
+  expect(screen.getByText('Найдено: 1')).toBeInTheDocument();
+
+  // Searching is a view filter and never changes the stored history.
+  expect(savedMessages()).toHaveLength(2);
+});
+
+test('shows a no-results state and lets the user clear the search', () => {
+  seed([message()]);
+  render(<ChatComponent currentUser="Alice" />);
+  const search = screen.getByRole('searchbox', { name: 'Поиск по сообщениям' });
+
+  fireEvent.change(search, { target: { value: 'no such text' } });
+  expect(screen.getByText('Ничего не найдено. Измените поисковый запрос.')).toBeInTheDocument();
+  expect(screen.queryByText('Hello')).not.toBeInTheDocument();
+  expect(screen.getByText('Найдено: 0')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Очистить поиск' }));
+  expect(search).toHaveValue('');
+  expect(screen.getByText('Hello')).toBeInTheDocument();
+  expect(screen.queryByText(/Найдено:/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Очистить поиск' })).not.toBeInTheDocument();
+});
+
+test('keeps the empty-conversation placeholder while a search is typed', () => {
+  render(<ChatComponent currentUser="Alice" />);
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Поиск по сообщениям' }), {
+    target: { value: 'anything' },
+  });
+  expect(screen.getByText('Сообщений пока нет. Напишите первое сообщение.')).toBeInTheDocument();
+  expect(screen.queryByText('Ничего не найдено. Измените поисковый запрос.')).not.toBeInTheDocument();
+});
+
 test('rejects an oversized attachment, keeps the draft and sends nothing', async () => {
   render(<ChatComponent currentUser="Alice" />);
   const input = document.querySelector('input[type="file"]');

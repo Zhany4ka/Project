@@ -32,6 +32,45 @@ body {
   opacity: 0.9;
 }
 
+.chat-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #e3e6e8;
+  background: #ffffff;
+}
+
+.chat-toolbar .message-search {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid #d5d9dd;
+  border-radius: 4px;
+  font: inherit;
+}
+
+.chat-toolbar .search-summary {
+  font-size: 12px;
+  color: #555;
+  white-space: nowrap;
+}
+
+.chat-toolbar .search-clear {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #555;
+  font-size: 14px;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 4px;
+}
+
+.chat-toolbar .search-clear:hover {
+  background: #eef0f2;
+}
+
 #messages {
   flex: 1;
   overflow-y: auto;
