@@ -11,6 +11,7 @@ body {
   flex-direction: column;
   height: 100vh;
   font-family: 'Open Sans', sans-serif;
+  position: relative;
 }
 
 #header {
@@ -117,6 +118,8 @@ body {
   padding: 20px;
   border: 1px solid #e3e6e8;
   background-color: #ffffff;
+  display: flex;
+  flex-direction: column;
 }
 
 .message {
@@ -125,6 +128,8 @@ body {
   margin-bottom: 10px;
   max-width: 60%;
   line-break: anywhere;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
 }
 
 .incoming {
