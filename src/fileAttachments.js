@@ -1,3 +1,5 @@
+import { validateAttachment } from './messageRules';
+
 /**
  * Reads a File as a data: URL so the attachment can be kept in localStorage
  * and still work after a page reload. Object URLs (blob:) are tied to the
@@ -19,6 +21,9 @@ export function readFileAsDataUrl(file) {
  */
 export async function prepareAttachment(file) {
   if (!file) return { ok: false, error: 'attachment-read-failed' };
+  const sizeCheck = validateAttachment(file);
+  if (!sizeCheck.valid) return { ok: false, error: sizeCheck.error };
+
   try {
     const dataUrl = await readFileAsDataUrl(file);
     if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) {

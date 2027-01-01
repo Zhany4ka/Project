@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ChatComponent from './ChatComponent';
 import { MESSAGES_STORAGE_KEY } from './chatHistory';
+import { MAX_ATTACHMENT_BYTES } from './messageRules';
 
 function message(overrides = {}) {
   return {
@@ -227,4 +228,25 @@ test('stores a new attachment as a data URL that survives a reload', async () =>
   expect(screen.getByRole('link', { name: 'Скачать вложение: hello.txt' })).toHaveAttribute(
     'download', 'hello.txt',
   );
+});
+
+test('rejects an oversized attachment, keeps the draft and sends nothing', async () => {
+  render(<ChatComponent currentUser="Alice" />);
+  const input = document.querySelector('input[type="file"]');
+  Object.defineProperty(input, 'files', {
+    value: [{ size: MAX_ATTACHMENT_BYTES + 1, name: 'big.bin', type: 'application/octet-stream' }],
+    configurable: true,
+  });
+  fireEvent.change(input);
+  expect(screen.getByText('big.bin')).toBeInTheDocument();
+
+  const field = screen.getByPlaceholderText('Введите сообщение...');
+  fireEvent.change(field, { target: { value: 'Message with a huge file' } });
+  fireEvent.click(screen.getByRole('button', { name: '➤' }));
+
+  expect(await screen.findByText(
+    'Файл слишком большой: максимальный размер — 128 КБ.',
+  )).toBeInTheDocument();
+  expect(localStorage.getItem(MESSAGES_STORAGE_KEY)).toBeNull();
+  expect(field).toHaveValue('Message with a huge file');
 });
