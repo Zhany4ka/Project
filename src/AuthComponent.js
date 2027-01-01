@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { loginUser, registerUser } from './auth/authService';
+import { countLegacyCredentials, loginUser, registerUser } from './auth/authService';
 import { AUTH_FALLBACK_MESSAGE, authErrorMessage } from './auth/messages';
 import './App.css';
 
@@ -12,6 +12,7 @@ function AuthComponent({ onLogin, onRegister }) {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [legacyCount] = useState(() => countLegacyCredentials());
 
   const isRegister = mode === 'register';
 
@@ -68,6 +69,12 @@ function AuthComponent({ onLogin, onRegister }) {
       <p className="auth-subtitle">
         {isRegister ? 'Новый локальный аккаунт' : 'Вход в локальный аккаунт'}
       </p>
+      {legacyCount > 0 && (
+        <p className="auth-message auth-warning" role="note">
+          Найдено локальных аккаунтов со старым способом хранения пароля: {legacyCount}.
+          {' '}Пароль будет переведён в защищённый формат при следующем входе в аккаунт.
+        </p>
+      )}
       <form className="auth-form" onSubmit={handleSubmit} aria-busy={busy} noValidate>
       <div className="inputWrapper">
         <span className="inputIcon" aria-hidden="true">👤</span>

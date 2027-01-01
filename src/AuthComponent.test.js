@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import AuthComponent from './AuthComponent';
-import { isPasswordRecord } from './auth/passwordHash';
+import { createPasswordRecord, isPasswordRecord } from './auth/passwordHash';
 
 jest.setTimeout(15000);
 
@@ -237,6 +237,27 @@ test('toggles password visibility without changing the value', () => {
   fireEvent.click(hide);
   expect(input).toHaveAttribute('type', 'password');
   expect(input).toHaveValue(PASSWORD);
+});
+
+test('tells the user when legacy plain-text accounts exist', () => {
+  localStorage.setItem('user_Alice', 'old-password');
+  localStorage.setItem('user_Bob', 'another-old-password');
+  render(<AuthComponent onLogin={jest.fn()} onRegister={jest.fn()} />);
+
+  const notice = screen.getByRole('note');
+  expect(notice).toHaveTextContent(
+    'Найдено локальных аккаунтов со старым способом хранения пароля: 2.',
+  );
+  expect(notice).toHaveTextContent('при следующем входе');
+  expect(notice).not.toHaveTextContent('Alice');
+  expect(notice).not.toHaveTextContent('Bob');
+});
+
+test('does not show the legacy notice for PBKDF2 accounts', async () => {
+  localStorage.setItem('user_Alice', await createPasswordRecord(PASSWORD, 1000));
+  render(<AuthComponent onLogin={jest.fn()} onRegister={jest.fn()} />);
+
+  expect(screen.queryByRole('note')).not.toBeInTheDocument();
 });
 
 test('keeps confirmation visibility independent and resets it when switching modes', () => {

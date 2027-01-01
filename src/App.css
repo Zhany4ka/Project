@@ -717,6 +717,12 @@ color: #B71C1C;
   border: 1px solid #f5c2c0;
 }
 
+.auth-warning {
+  color: #6b4700;
+  background-color: #fff8e1;
+  border: 1px solid #ffe082;
+}
+
 .empty-history {
   margin: 0;
   padding: 24px 8px;
