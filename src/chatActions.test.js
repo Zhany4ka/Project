@@ -1,4 +1,4 @@
-﻿import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ChatComponent from './ChatComponent';
 import { MESSAGES_STORAGE_KEY } from './chatHistory';
 import { MAX_ATTACHMENT_BYTES } from './messageRules';
@@ -254,6 +254,22 @@ test('removing an attachment clears the file picker and sends a text-only messag
   expect(saved.text).toBe('No file now');
   expect(saved.file).toBeNull();
   expect(saved.fileName).toBeNull();
+});
+
+test('shows an empty-state placeholder and a message log in a fresh conversation', () => {
+  render(<ChatComponent currentUser="Alice" />);
+
+  const log = screen.getByRole('log', { name: 'Сообщения' });
+  expect(log).toHaveTextContent('Сообщений пока нет. Напишите первое сообщение.');
+});
+
+test('replaces the empty state with the first message', () => {
+  seed([message()]);
+  render(<ChatComponent currentUser="Alice" />);
+
+  expect(screen.getByRole('log', { name: 'Сообщения' })).not.toHaveTextContent('Сообщений пока нет');
+  expect(screen.queryByText('Сообщений пока нет. Напишите первое сообщение.')).not.toBeInTheDocument();
+  expect(screen.getByText('Hello')).toBeInTheDocument();
 });
 
 test('rejects an oversized attachment, keeps the draft and sends nothing', async () => {

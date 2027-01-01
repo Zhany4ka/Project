@@ -172,19 +172,23 @@ const openCityModal = () => {
             <>
         <button type="button" className="logout-button" onClick={onLogout}>Выход</button>
     </>
-                <div id="messages">
-                    {messages.map((message) => (
-                        <Message
-                            key={message.id}
-                            isTargeted={message.id === targetId}
-                            message={message}
-                            onRequestEdit={openEditModal}
-                            onRequestDelete={openDeleteModal}
-                            sender={currentUser}
-                            setReplyingToMessage={(message) => setReplyingToId(message ? message.id : null)}
-                            goToOriginalMessage={goToOriginalMessage}
-                        />
-                    ))}
+                <div id="messages" role="log" aria-label="Сообщения">
+                    {messages.length === 0 ? (
+                        <p className="empty-history">Сообщений пока нет. Напишите первое сообщение.</p>
+                    ) : (
+                        messages.map((message) => (
+                            <Message
+                                key={message.id}
+                                isTargeted={message.id === targetId}
+                                message={message}
+                                onRequestEdit={openEditModal}
+                                onRequestDelete={openDeleteModal}
+                                sender={currentUser}
+                                setReplyingToMessage={(message) => setReplyingToId(message ? message.id : null)}
+                                goToOriginalMessage={goToOriginalMessage}
+                            />
+                        ))
+                    )}
                 </div>
                 {
             replyingToMessage && (

@@ -700,6 +700,13 @@ color: #B71C1C;
   border: 1px solid #f5c2c0;
 }
 
+.empty-history {
+  margin: 0;
+  padding: 24px 8px;
+  color: #6b6b6b;
+  text-align: center;
+}
+
 .auth-subtitle {
   margin: -10px 0 5px;
   font-size: 13px;
