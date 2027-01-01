@@ -656,3 +656,18 @@ color: #B71C1C;
   color: #888; /* Серый цвет для временной метки */
   vertical-align: top; /* Устанавливаем вертикальное выравнивание по верху */
 }
+
+.auth-message {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.auth-error {
+  color: #b71c1c;
+  background-color: #fdecea;
+  border: 1px solid #f5c2c0;
+}
