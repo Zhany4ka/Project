@@ -79,6 +79,16 @@ describe('rendering', () => {
     fireEvent.click(preview);
     expect(handlers.goToOriginalMessage).toHaveBeenCalledWith(replyTo);
   });
+
+  test('marks own messages as outgoing and foreign messages as incoming', () => {
+    const { container: own } = renderMessage(ownMessage);
+    const { container: foreign } = renderMessage(foreignMessage);
+
+    expect(own.querySelector('.message')).toHaveClass('outgoing');
+    expect(own.querySelector('.message')).not.toHaveClass('incoming');
+    expect(foreign.querySelector('.message')).toHaveClass('incoming');
+    expect(foreign.querySelector('.message')).not.toHaveClass('outgoing');
+  });
 });
 
 describe('actions menu', () => {

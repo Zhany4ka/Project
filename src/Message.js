@@ -149,7 +149,11 @@ export function Message({
   const menuItemClass = 'context-menu-item';
 
   return (
-    <div className={`message outgoing ${isTargeted ? 'flashing-message' : ''}`} ref={messageRef} onContextMenu={handleRightClick}>
+    <div
+      className={`message ${isOwn ? 'outgoing' : 'incoming'} ${isTargeted ? 'flashing-message' : ''}`}
+      ref={messageRef}
+      onContextMenu={handleRightClick}
+    >
       <span className="sender">{message.sender}:</span>
       {message.replyTo && (
         <button
