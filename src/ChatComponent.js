@@ -1,11 +1,12 @@
 import { Message } from './Message';
 import Modal from './components/Modal';
 import MessageComposer from './components/MessageComposer';
+import WeatherWidget from './components/WeatherWidget';
 import { chatErrorMessage } from './messageRules';
 import { prepareAttachment } from './fileAttachments';
 import { useChatSettings } from './hooks/useChatSettings';
 import { useMessages } from './hooks/useMessages';
-import { WEATHER_UNAVAILABLE_MESSAGE, loadWeather, weatherIconUrl } from './weather';
+import { loadWeather } from './weather';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './App.css';
 
@@ -207,41 +208,9 @@ const openCityModal = () => {
           onClose={closeModal}
         />
       )}
-            {weatherKey && <div className="weather-widget">
-              <button className="weather-change-btn" onClick={openCityModal}>Выбрать город</button>
-    {
-        loading ? (
-            <div>Загрузка данных о погоде...</div>
-        ) : weatherData ? (
-          <div>
-          <div className="weather-header">
-              <h3>Погода в {weatherData.city}</h3>
-          </div>
-          <div className="weather-info">
-              {weatherData.icon && (
-                <img
-                    src={weatherIconUrl(weatherData.icon)}
-                    alt={weatherData.description}
-                    className="weather-icon"
-                />
-              )}
-              <span className="weather-temperature">🌡 {Math.round(weatherData.temperature)}°C</span>
-              {weatherData.humidity !== null && (
-                <span className="weather-humidity">Влажность: {weatherData.humidity}%</span>
-              )}
-              <span className="weather-wind">Ветер: {weatherData.windSpeed} м/с</span>
-              {weatherData.pressure !== null && (
-                <span className="weather-pressure">Давление: {weatherData.pressure} гПа</span>
-              )}
-              {weatherData.temperature <= 0 && <button className="weather-warning cold">❄️</button>}
-              {weatherData.temperature >= 30 && <button className="weather-warning hot">🔥</button>}
-          </div>
-      </div>
-        ) : (
-            <div>{WEATHER_UNAVAILABLE_MESSAGE}</div>
-        )
-    }
-</div>}
+            {weatherKey && (
+              <WeatherWidget weather={weatherData} loading={loading} onChooseCity={openCityModal} />
+            )}
             {showDevTools && (
             <div className="devToolsPanel">
               <h3>Настройки разработчика</h3>
