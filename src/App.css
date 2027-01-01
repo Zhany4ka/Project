@@ -876,3 +876,10 @@ color: #B71C1C;
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+.character-counter {
+  margin-right: 8px;
+  font-size: 11px;
+  color: #6b6b6b;
+  white-space: nowrap;
+}

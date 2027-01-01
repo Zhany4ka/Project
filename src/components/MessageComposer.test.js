@@ -167,3 +167,16 @@ test('enables the attach button by default', () => {
   renderComposer();
   expect(screen.getByRole('button', { name: 'Прикрепить файл' })).toBeEnabled();
 });
+
+test('shows a character counter only when approaching the limit', () => {
+  renderComposer();
+
+  type('a'.repeat(MAX_MESSAGE_LENGTH - 200));
+  expect(screen.queryByText(/\/ \d+$/)).not.toBeInTheDocument();
+
+  type('a'.repeat(MAX_MESSAGE_LENGTH - 199));
+  expect(screen.getByText(`${MAX_MESSAGE_LENGTH - 199} / ${MAX_MESSAGE_LENGTH}`)).toBeInTheDocument();
+
+  type('a'.repeat(MAX_MESSAGE_LENGTH));
+  expect(screen.getByText(`${MAX_MESSAGE_LENGTH} / ${MAX_MESSAGE_LENGTH}`)).toBeInTheDocument();
+});

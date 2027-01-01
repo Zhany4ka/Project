@@ -20,6 +20,7 @@ function MessageComposer({ onSend, canAttach = true }) {
 
   const hasText = text.trim().length > 0;
   const canSend = hasText && !busy;
+  const showCounter = text.length > MAX_MESSAGE_LENGTH - 200;
 
   // The textarea is disabled while busy, so it can only be focused after the
   // busy state has been rendered as false.
@@ -91,6 +92,11 @@ function MessageComposer({ onSend, canAttach = true }) {
         ref={fileInputRef}
         onChange={(event) => setFile(event.target.files[0] || null)}
       />
+      {showCounter && (
+        <span className="character-counter">
+          {text.length} / {MAX_MESSAGE_LENGTH}
+        </span>
+      )}
       <textarea
         ref={textareaRef}
         className="message-input"
