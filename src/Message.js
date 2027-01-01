@@ -1,4 +1,5 @@
-import React, { useRef, useEffect , useState} from 'react';
+import React, { useRef, useEffect, useState } from 'react';
+import { formatTimestamp } from './formatTimestamp';
 
 export function Message({ message, isTargeted = Boolean(message.isTargeted), onEdit, onDelete, sender, setReplyingToMessage, openModal, goToOriginalMessage }) {
   const messageRef = useRef(null);
@@ -21,14 +22,6 @@ export function Message({ message, isTargeted = Boolean(message.isTargeted), onE
     window.addEventListener('click', closeContextMenu);
     return () => window.removeEventListener('click', closeContextMenu);
   }, []);
-  //Форматирование времени 
-  const formatTimestamp = (timestamp) => {
-    const date = new Date(timestamp);
-    const hours = String(date.getHours()).padStart(2, '0');
-    const minutes = String(date.getMinutes()).padStart(2, '0');
-    const seconds = String(date.getSeconds()).padStart(2, '0');
-    return `${hours}:${minutes}:${seconds}`;
-};
   return (
     <div className={`message outgoing ${isTargeted ? 'flashing-message' : ''}`} ref={messageRef} onContextMenu={handleRightClick}>
       <span className="sender">{message.sender}:</span>
