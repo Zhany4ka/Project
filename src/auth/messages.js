@@ -8,6 +8,7 @@ export const AUTH_ERROR_MESSAGES = {
   'password-too-short': 'Пароль должен содержать минимум 8 символов.',
   'password-too-long': 'Пароль не должен превышать 128 символов.',
   'password-same-as-username': 'Пароль не должен совпадать с именем пользователя.',
+  'password-mismatch': 'Пароли не совпадают.',
   'username-taken': 'Это имя пользователя уже занято.',
   'invalid-credentials': 'Неправильный логин или пароль.',
   'crypto-unavailable':

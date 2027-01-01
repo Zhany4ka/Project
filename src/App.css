@@ -671,3 +671,29 @@ color: #B71C1C;
   background-color: #fdecea;
   border: 1px solid #f5c2c0;
 }
+
+.auth-subtitle {
+  margin: -10px 0 5px;
+  font-size: 13px;
+  color: #666;
+}
+
+.auth-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #666;
+  text-align: left;
+}
+
+#authContainer button.auth-switch {
+  background: none;
+  color: #0056b3;
+  border-radius: 4px;
+  text-decoration: underline;
+  padding: 4px 8px;
+}
+
+#authContainer button.auth-switch:hover {
+  background: #eef4fb;
+}

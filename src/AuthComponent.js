@@ -4,20 +4,35 @@ import { AUTH_FALLBACK_MESSAGE, authErrorMessage } from './auth/messages';
 import './App.css';
 
 function AuthComponent({ onLogin, onRegister }) {
+  const [mode, setMode] = useState('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const submit = async (action) => {
+  const isRegister = mode === 'register';
+
+  const switchMode = () => {
+    setMode(isRegister ? 'login' : 'register');
+    setError('');
+    setConfirmPassword('');
+  };
+
+  const submit = async () => {
     if (busy) return;
     setError('');
-    setBusy(true);
 
+    if (isRegister && password !== confirmPassword) {
+      setError(authErrorMessage('password-mismatch'));
+      return;
+    }
+
+    setBusy(true);
     try {
-      const result = action === 'login'
-        ? await loginUser(username, password)
-        : await registerUser(username, password);
+      const result = isRegister
+        ? await registerUser(username, password)
+        : await loginUser(username, password);
 
       if (!result.ok) {
         setError(authErrorMessage(result.error));
@@ -26,10 +41,10 @@ function AuthComponent({ onLogin, onRegister }) {
       }
 
       // The service trims the user name; pass the canonical value upward.
-      if (action === 'login') {
-        onLogin(result.username);
-      } else {
+      if (isRegister) {
         onRegister(result.username);
+      } else {
+        onLogin(result.username);
       }
     } catch {
       setError(AUTH_FALLBACK_MESSAGE);
@@ -41,6 +56,9 @@ function AuthComponent({ onLogin, onRegister }) {
   return (
     <div id="authContainer">
       <h2>Добро пожаловать!</h2>
+      <p className="auth-subtitle">
+        {isRegister ? 'Новый локальный аккаунт' : 'Вход в локальный аккаунт'}
+      </p>
       <div className="inputWrapper">
         <span className="inputIcon" aria-hidden="true">👤</span>
         <input
@@ -61,20 +79,37 @@ function AuthComponent({ onLogin, onRegister }) {
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Пароль"
           aria-label="Пароль"
-          autoComplete="current-password"
+          autoComplete={isRegister ? 'new-password' : 'current-password'}
           disabled={busy}
         />
       </div>
+      {isRegister && (
+        <div className="inputWrapper">
+          <span className="inputIcon" aria-hidden="true">🔒</span>
+          <input
+            type="password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="Повторите пароль"
+            aria-label="Повторите пароль"
+            autoComplete="new-password"
+            disabled={busy}
+          />
+        </div>
+      )}
+      {isRegister && (
+        <p className="auth-hint">Минимум 8 символов. Пароль хранится только в виде хеша.</p>
+      )}
       {error && (
         <p className="auth-message auth-error" role="alert">
           {error}
         </p>
       )}
-      <button type="button" onClick={() => submit('login')} disabled={busy}>
-        Войти
+      <button type="button" className="auth-primary" onClick={submit} disabled={busy}>
+        {isRegister ? 'Зарегистрироваться' : 'Войти'}
       </button>
-      <button type="button" onClick={() => submit('register')} disabled={busy}>
-        Зарегистрироваться
+      <button type="button" className="auth-switch" onClick={switchMode} disabled={busy}>
+        {isRegister ? 'У меня уже есть аккаунт' : 'Создать аккаунт'}
       </button>
       <div className="footer">
         <a href="https://github.com/Zhany4ka/Project" target="_blank" rel="noopener noreferrer" className="githubLink">

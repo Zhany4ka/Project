@@ -55,8 +55,10 @@ test('can load the chat without the optional weather key', async () => {
 
 test('registers a new user and opens the chat', async () => {
   render(<App />);
-  fireEvent.change(await screen.findByPlaceholderText('Имя пользователя'), { target: { value: 'Bob' } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Создать аккаунт' }));
+  fireEvent.change(screen.getByPlaceholderText('Имя пользователя'), { target: { value: 'Bob' } });
   fireEvent.change(screen.getByPlaceholderText('Пароль'), { target: { value: PASSWORD } });
+  fireEvent.change(screen.getByPlaceholderText('Повторите пароль'), { target: { value: PASSWORD } });
   fireEvent.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
 
   await waitFor(() => expect(window.location.pathname).toBe('/chat'), { timeout: 5000 });

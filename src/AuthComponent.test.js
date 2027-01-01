@@ -6,9 +6,25 @@ jest.setTimeout(15000);
 
 const PASSWORD = 'sample-password';
 
-function fillForm(username, password) {
+function fillUsername(username) {
   fireEvent.change(screen.getByPlaceholderText('Имя пользователя'), { target: { value: username } });
+}
+
+function fillPasswords(password, confirmation) {
   fireEvent.change(screen.getByPlaceholderText('Пароль'), { target: { value: password } });
+  if (confirmation !== undefined) {
+    fireEvent.change(screen.getByPlaceholderText('Повторите пароль'), {
+      target: { value: confirmation },
+    });
+  }
+}
+
+function goToRegister() {
+  fireEvent.click(screen.getByRole('button', { name: 'Создать аккаунт' }));
+}
+
+function goToLogin() {
+  fireEvent.click(screen.getByRole('button', { name: 'У меня уже есть аккаунт' }));
 }
 
 beforeEach(() => {
@@ -25,7 +41,8 @@ test('logs in with a registered password and reports the trimmed user name', asy
   const onRegister = jest.fn();
   render(<AuthComponent onLogin={onLogin} onRegister={onRegister} />);
 
-  fillForm('  Alice  ', 'plain-legacy-password');
+  fillUsername('  Alice  ');
+  fillPasswords('plain-legacy-password');
   fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
 
   await waitFor(() => expect(onLogin).toHaveBeenCalledWith('Alice'), { timeout: 5000 });
@@ -40,7 +57,8 @@ test('shows an inline error for a wrong password without using alert()', async (
   const alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {});
   render(<AuthComponent onLogin={onLogin} onRegister={jest.fn()} />);
 
-  fillForm('Alice', 'wrong-password');
+  fillUsername('Alice');
+  fillPasswords('wrong-password');
   fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Неправильный логин или пароль.');
@@ -49,12 +67,14 @@ test('shows an inline error for a wrong password without using alert()', async (
   expect(localStorage.getItem('user_Alice')).toBe('plain-legacy-password');
 });
 
-test('registers a new account with a hashed password', async () => {
+test('registers a new account with a hashed password after confirmation', async () => {
   const onLogin = jest.fn();
   const onRegister = jest.fn();
   render(<AuthComponent onLogin={onLogin} onRegister={onRegister} />);
 
-  fillForm('  Bob  ', PASSWORD);
+  goToRegister();
+  fillUsername('  Bob  ');
+  fillPasswords(PASSWORD, PASSWORD);
   fireEvent.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
 
   await waitFor(() => expect(onRegister).toHaveBeenCalledWith('Bob'), { timeout: 5000 });
@@ -64,11 +84,27 @@ test('registers a new account with a hashed password', async () => {
   expect(stored).not.toContain(PASSWORD);
 });
 
+test('requires matching password confirmation before registering', async () => {
+  const onRegister = jest.fn();
+  render(<AuthComponent onLogin={jest.fn()} onRegister={onRegister} />);
+
+  goToRegister();
+  fillUsername('Bob');
+  fillPasswords(PASSWORD, 'different-password');
+  fireEvent.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Пароли не совпадают.');
+  expect(onRegister).not.toHaveBeenCalled();
+  expect(localStorage.getItem('user_Bob')).toBeNull();
+});
+
 test('rejects a short password with a validation message', async () => {
   const onRegister = jest.fn();
   render(<AuthComponent onLogin={jest.fn()} onRegister={onRegister} />);
 
-  fillForm('Bob', 'short');
+  goToRegister();
+  fillUsername('Bob');
+  fillPasswords('short', 'short');
   fireEvent.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -82,7 +118,9 @@ test('rejects an invalid username', async () => {
   const onRegister = jest.fn();
   render(<AuthComponent onLogin={jest.fn()} onRegister={onRegister} />);
 
-  fillForm('bad name', PASSWORD);
+  goToRegister();
+  fillUsername('bad name');
+  fillPasswords(PASSWORD, PASSWORD);
   fireEvent.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -96,11 +134,29 @@ test('reports a taken username without calling onRegister', async () => {
   const onRegister = jest.fn();
   render(<AuthComponent onLogin={jest.fn()} onRegister={onRegister} />);
 
-  fillForm('Alice', PASSWORD);
+  goToRegister();
+  fillUsername('Alice');
+  fillPasswords(PASSWORD, PASSWORD);
   fireEvent.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Это имя пользователя уже занято.');
   expect(onRegister).not.toHaveBeenCalled();
+});
+
+test('hides the confirmation field in login mode and clears it when switching', () => {
+  render(<AuthComponent onLogin={jest.fn()} onRegister={jest.fn()} />);
+
+  expect(screen.queryByPlaceholderText('Повторите пароль')).not.toBeInTheDocument();
+  expect(screen.getByText('Вход в локальный аккаунт')).toBeInTheDocument();
+
+  goToRegister();
+  expect(screen.getByText('Новый локальный аккаунт')).toBeInTheDocument();
+  fillPasswords(PASSWORD, 'something-else');
+  goToLogin();
+  expect(screen.queryByPlaceholderText('Повторите пароль')).not.toBeInTheDocument();
+
+  goToRegister();
+  expect(screen.getByPlaceholderText('Повторите пароль')).toHaveValue('');
 });
 
 test('clears a previous error when the next attempt succeeds', async () => {
@@ -108,20 +164,24 @@ test('clears a previous error when the next attempt succeeds', async () => {
   const onRegister = jest.fn();
   render(<AuthComponent onLogin={onLogin} onRegister={onRegister} />);
 
-  fillForm('Alice', 'wrong-password');
+  fillUsername('Alice');
+  fillPasswords('wrong-password');
   fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Неправильный логин или пароль.');
 
-  fillForm('Alice', 'another-password');
+  goToRegister();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  fillPasswords('another-password', 'another-password');
   fireEvent.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
   await waitFor(() => expect(onRegister).toHaveBeenCalledWith('Alice'), { timeout: 5000 });
   // Wait until the form leaves the busy state before starting the next attempt.
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Войти' })).toBeEnabled(),
+    expect(screen.getByRole('button', { name: 'Зарегистрироваться' })).toBeEnabled(),
   );
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
-  fillForm('Alice', 'another-password');
+  goToLogin();
+  fillPasswords('another-password');
   fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
   await waitFor(() => expect(onLogin).toHaveBeenCalledWith('Alice'), { timeout: 5000 });
 });
@@ -131,7 +191,8 @@ test('ignores a second click while credentials are being verified', async () => 
   const onLogin = jest.fn();
   render(<AuthComponent onLogin={onLogin} onRegister={jest.fn()} />);
 
-  fillForm('Alice', 'plain-legacy-password');
+  fillUsername('Alice');
+  fillPasswords('plain-legacy-password');
   const loginButton = screen.getByRole('button', { name: 'Войти' });
   fireEvent.click(loginButton);
   expect(loginButton).toBeDisabled();
