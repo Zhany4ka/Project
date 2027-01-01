@@ -1,6 +1,7 @@
 import { Message } from './Message';
 import Modal from './components/Modal';
 import { chatErrorMessage } from './messageRules';
+import { prepareAttachment } from './fileAttachments';
 import { useChatSettings } from './hooks/useChatSettings';
 import { useMessages } from './hooks/useMessages';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -110,7 +111,7 @@ function ChatComponent({ currentUser, onLogout }) {
     };
   }, [requestWeather, weatherKey]);
 
-  const handleSend = () => {
+  const handleSend = async () => {
     const canSend = isSendingAllowed || currentUser === 'Admin';
     const fileAllowed = isFileSendingAllowed || !file;
 
@@ -127,11 +128,21 @@ function ChatComponent({ currentUser, onLogout }) {
       return;
     }
 
+    let attachment = { file: null, fileName: null };
+    if (file) {
+      const prepared = await prepareAttachment(file);
+      if (!prepared.ok) {
+        openModal({ title: 'Ошибка', body: chatErrorMessage(prepared.error) });
+        return;
+      }
+      attachment = { file: prepared.file, fileName: prepared.fileName };
+    }
+
     const result = sendMessage({
       sender,
       text,
-      file: file ? URL.createObjectURL(file) : null,
-      fileName: file ? file.name : null,
+      file: attachment.file,
+      fileName: attachment.fileName,
       replyTo: replyingToMessage
         ? { id: replyingToMessage.id, sender: replyingToMessage.sender, text: replyingToMessage.text }
         : null,

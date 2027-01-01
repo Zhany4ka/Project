@@ -1,4 +1,4 @@
-﻿import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ChatComponent from './ChatComponent';
 import { MESSAGES_STORAGE_KEY } from './chatHistory';
 
@@ -203,4 +203,28 @@ test('drops the reply target when the original message is deleted', () => {
 
   const saved = savedMessages().find(item => item.text === 'Message without target');
   expect(saved.replyTo).toBeNull();
+});
+
+test('stores a new attachment as a data URL that survives a reload', async () => {
+  render(<ChatComponent currentUser="Alice" />);
+  const input = document.querySelector('input[type="file"]');
+  const file = new File(['hello attachment'], 'hello.txt', { type: 'text/plain' });
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  fireEvent.change(input);
+  expect(screen.getByText('hello.txt')).toBeInTheDocument();
+
+  fireEvent.change(screen.getByPlaceholderText('Введите сообщение...'), {
+    target: { value: 'Message with file' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '➤' }));
+
+  await waitFor(() => expect(savedMessages()).not.toBeNull());
+  const [saved] = savedMessages();
+  expect(saved.text).toBe('Message with file');
+  expect(saved.file).toMatch(/^data:text\/plain/);
+  expect(saved.file).not.toMatch(/^blob:/);
+  expect(saved.fileName).toBe('hello.txt');
+  expect(screen.getByRole('link', { name: 'Скачать вложение: hello.txt' })).toHaveAttribute(
+    'download', 'hello.txt',
+  );
 });
