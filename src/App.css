@@ -994,3 +994,66 @@ select:focus-visible,
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+@media (max-width: 600px) {
+  #chatContainer {
+    height: 100dvh;
+  }
+
+  #header {
+    padding: 10px 52px;
+  }
+
+  #messages {
+    padding: 12px;
+  }
+
+  .message {
+    max-width: 88%;
+  }
+
+  .chat-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .chat-toolbar .message-search {
+    flex-basis: 100%;
+  }
+
+  #inputContainer {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  #inputContainer textarea.message-input {
+    flex-basis: calc(100% - 96px);
+    margin-right: 0;
+  }
+
+  #authContainer {
+    box-sizing: border-box;
+    width: calc(100% - 32px);
+    max-width: 340px;
+    margin-top: 48px;
+  }
+
+  .modal-content {
+    width: auto;
+    margin: 0 12px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  .devToolsPanel {
+    left: 10px;
+    right: 10px;
+    width: auto;
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+
+  .footer {
+    position: static;
+    margin-top: 12px;
+  }
+}
