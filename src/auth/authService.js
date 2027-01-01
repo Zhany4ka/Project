@@ -148,3 +148,25 @@ export async function loginUser(rawUsername, password, storage = defaultStorage(
 
   return { ok: true, error: null, username, migrated: true };
 }
+
+/**
+ * Counts local accounts whose stored value is still a plain-text password
+ * from an older version. Only the number is returned; the names are never
+ * exposed to the interface. Such accounts are migrated on their next login.
+ */
+export function countLegacyCredentials(storage = defaultStorage()) {
+  try {
+    let count = 0;
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (typeof key !== 'string' || !key.startsWith(CREDENTIAL_KEY_PREFIX)) continue;
+      const value = storage.getItem(key);
+      if (typeof value === 'string' && value.length > 0 && !isPasswordRecord(value)) {
+        count += 1;
+      }
+    }
+    return count;
+  } catch {
+    return 0;
+  }
+}

@@ -1,4 +1,9 @@
-import { credentialKey, loginUser, registerUser } from './authService';
+import {
+  countLegacyCredentials,
+  credentialKey,
+  loginUser,
+  registerUser,
+} from './authService';
 import {
   PBKDF2_ITERATIONS,
   createPasswordRecord,
@@ -250,5 +255,43 @@ describe('legacy plain-text credentials', () => {
     await expect(loginUser('Example', PASSWORD, storage)).resolves.toEqual({
       ok: false, error: 'storage-unavailable',
     });
+  });
+});
+
+describe('countLegacyCredentials', () => {
+  it('returns zero for an empty storage', () => {
+    expect(countLegacyCredentials()).toBe(0);
+  });
+
+  it('counts only plain-text user credentials', async () => {
+    localStorage.setItem('user_Alice', 'legacy-password');
+    localStorage.setItem('user_Bob', await createPasswordRecord(PASSWORD, 1000));
+    localStorage.setItem('user_Carol', 'another-legacy-password');
+    localStorage.setItem('isAuthenticated', 'true');
+    localStorage.setItem('all_messages', '[]');
+    localStorage.setItem('theme', 'plain-text-value');
+
+    expect(countLegacyCredentials()).toBe(2);
+  });
+
+  it('ignores empty legacy values that cannot be used to log in', () => {
+    localStorage.setItem('user_Alice', '');
+    expect(countLegacyCredentials()).toBe(0);
+  });
+
+  it('drops to zero after the legacy accounts are migrated', async () => {
+    localStorage.setItem('user_Alice', 'legacy-password');
+    expect(countLegacyCredentials()).toBe(1);
+
+    await loginUser('Alice', 'legacy-password');
+
+    expect(countLegacyCredentials()).toBe(0);
+  });
+
+  it('returns zero when storage cannot be enumerated', () => {
+    const storage = {
+      get length() { throw new Error('denied'); },
+    };
+    expect(countLegacyCredentials(storage)).toBe(0);
   });
 });
