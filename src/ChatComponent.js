@@ -1,4 +1,4 @@
-﻿import { Message } from './Message';
+import { Message } from './Message';
 import Modal from './components/Modal';
 import MessageComposer from './components/MessageComposer';
 import WeatherWidget from './components/WeatherWidget';
@@ -12,16 +12,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import './App.css';
 
 function ChatComponent({ currentUser, onLogout }) {
-  const [sender, setSender] = useState("");
-  const [text, setText] = useState("");
-  const handleLogout = () => {
-    onLogout();
-    setAuthenticated(false);
-    setSender("");
-};
-  // eslint-disable-next-line no-unused-vars
-  const [authenticated, setAuthenticated] = useState(false);
-;
   const { messages, sendMessage, editMessage, deleteMessage } = useMessages();
   const [targetId, setTargetId] = useState(null);
   const targetTimer = useRef(null);
@@ -48,10 +38,6 @@ function ChatComponent({ currentUser, onLogout }) {
     ? messages.find(message => message.id === replyingToId) || null
     : null;
   const [modal, setModal] = useState(null);
-
-  useEffect(() => {
-    setSender(currentUser);
-  }, [currentUser]);
 
   const handleSend = async ({ text, file }) => {
     const canSend = isSendingAllowed || currentUser === 'Admin';
@@ -81,7 +67,7 @@ function ChatComponent({ currentUser, onLogout }) {
     }
 
     const result = sendMessage({
-      sender,
+      sender: currentUser,
       text,
       file: attachment.file,
       fileName: attachment.fileName,
@@ -184,7 +170,7 @@ const openCityModal = () => {
               />
             )}<>
             <>
-        <button className="logout-button" onClick={handleLogout}>Выход</button>
+        <button type="button" className="logout-button" onClick={onLogout}>Выход</button>
     </>
                 <div id="messages">
                     {messages.map((message) => (
@@ -194,7 +180,7 @@ const openCityModal = () => {
                             message={message}
                             onRequestEdit={openEditModal}
                             onRequestDelete={openDeleteModal}
-                            sender={sender}
+                            sender={currentUser}
                             setReplyingToMessage={(message) => setReplyingToId(message ? message.id : null)}
                             goToOriginalMessage={goToOriginalMessage}
                         />
