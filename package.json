@@ -1,7 +1,11 @@
 {
-  "name": "my-app",
+  "name": "zhany4ka-chat",
   "version": "0.1.0",
   "private": true,
+  "description": "Local demo chat with salted PBKDF2 authentication, message history and an optional weather widget.",
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "@testing-library/jest-dom": "^5.17.0",
     "@testing-library/react": "^13.4.0",
