@@ -1,55 +1,36 @@
-import React, { useState , useEffect } from 'react';
+import React from 'react';
+import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
 import AuthComponent from './AuthComponent';
 import ChatComponent from './ChatComponent';
-import {  Route, Routes, Navigate } from 'react-router-dom';
-import { BrowserRouter as Router } from 'react-router-dom';
+import { useSession } from './auth/useSession';
 import './App.css';
+
 function App() {
-  const [isAuthenticated, setAuthenticated] = useState(localStorage.getItem("isAuthenticated") === "true");
-  const [currentUser, setCurrentUser] = useState(localStorage.getItem("currentUser") || "");
+  const { isAuthenticated, currentUser, login, logout } = useSession();
 
-  useEffect(() => {
-    // Обновите localStorage каждый раз, когда состояние аутентификации меняется
-    localStorage.setItem("isAuthenticated", isAuthenticated);
-    localStorage.setItem("currentUser", currentUser);
-  }, [isAuthenticated, currentUser]);
+  return (
+    <Router>
+      <Routes>
+        <Route
+          path="/login"
+          element={
+            isAuthenticated
+              ? <Navigate to="/chat" replace />
+              : <AuthComponent onLogin={login} onRegister={login} />
+          }
+        />
+        <Route
+          path="/chat"
+          element={
+            isAuthenticated
+              ? <ChatComponent currentUser={currentUser} onLogout={logout} />
+              : <Navigate to="/login" replace />
+          }
+        />
+        <Route path="*" element={<Navigate to={isAuthenticated ? '/chat' : '/login'} replace />} />
+      </Routes>
+    </Router>
+  );
+}
 
-    const handleLogin = (username, password) => {
-    setAuthenticated(true);
-    setCurrentUser(username);
-    };
-  
-    const handleRegister = (username, password) => {
-    setAuthenticated(true);
-    setCurrentUser(username);
-    };
-  
-    return (
-        <Router>
-          <Routes>
-            <Route 
-              path="/login" 
-              element={
-                !isAuthenticated ? 
-                  <AuthComponent onLogin={handleLogin} onRegister={handleRegister} /> :               
-                  <Navigate to="/chat" />
-              }
-            />
-            <Route 
-              path="/chat" 
-              element={
-                isAuthenticated ? 
-                <ChatComponent currentUser={currentUser} onLogout={() => {
-                  setAuthenticated(false); 
-                  setCurrentUser("");
-                  localStorage.removeItem("currentUser");
-                }} /> :          
-                  <Navigate to="/login" />
-              }
-            />
-            <Route path="*" element={<Navigate to={isAuthenticated ? "/chat" : "/login"} />} />
-          </Routes>
-        </Router>
-      );     
-  }
-  export default App;
+export default App;
