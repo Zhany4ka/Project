@@ -6,12 +6,11 @@ import { chatErrorMessage } from './messageRules';
 import { prepareAttachment } from './fileAttachments';
 import { useChatSettings } from './hooks/useChatSettings';
 import { useMessages } from './hooks/useMessages';
-import { loadWeather } from './weather';
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useWeather } from './hooks/useWeather';
+import React, { useState, useEffect, useRef } from 'react';
 import './App.css';
 
 function ChatComponent({ currentUser, onLogout }) {
-  const weatherKey = process.env.REACT_APP_OPENWEATHER_API_KEY;
   const [sender, setSender] = useState("");
   const [text, setText] = useState("");
   const handleLogout = () => {
@@ -34,9 +33,12 @@ function ChatComponent({ currentUser, onLogout }) {
     setSendingAllowed,
     setFileSendingAllowed,
   } = useChatSettings();
-  const [weatherData, setWeatherData] = useState(null);
-  const [loading, setLoading] = useState(Boolean(weatherKey));
-  const weatherRequest = useRef(null);
+  const {
+    enabled: weatherEnabled,
+    weather: weatherData,
+    loading,
+    requestWeather,
+  } = useWeather();
   // Store only the id: the message itself is derived from the live history,
   // so edits and deletions of the original are reflected in the reply banner
   // and in the snapshot saved when the reply is sent.
@@ -51,43 +53,6 @@ function ChatComponent({ currentUser, onLogout }) {
   useEffect(() => {
     setSender(currentUser);
   }, [currentUser]);
-
-  const requestWeather = useCallback(async (query) => {
-    weatherRequest.current?.abort();
-    const controller = new AbortController();
-    weatherRequest.current = controller;
-    setLoading(true);
-    setWeatherData(null);
-
-    try {
-      const data = await loadWeather(query, weatherKey, controller.signal);
-      if (!controller.signal.aborted) setWeatherData(data);
-    } catch {
-      // Keep the city selector available after a failed request.
-    } finally {
-      if (!controller.signal.aborted) setLoading(false);
-    }
-  }, [weatherKey]);
-
-  useEffect(() => {
-    let mounted = true;
-    if (weatherKey && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(({ coords }) => {
-        if (mounted && !weatherRequest.current) {
-          requestWeather({ lat: coords.latitude, lon: coords.longitude });
-        }
-      }, () => {
-        if (mounted && !weatherRequest.current) setLoading(false);
-      }, { timeout: 10000 });
-    } else {
-      setLoading(false);
-    }
-    return () => {
-      mounted = false;
-      weatherRequest.current?.abort();
-      weatherRequest.current = null;
-    };
-  }, [requestWeather, weatherKey]);
 
   const handleSend = async ({ text, file }) => {
     const canSend = isSendingAllowed || currentUser === 'Admin';
@@ -208,7 +173,7 @@ const openCityModal = () => {
           onClose={closeModal}
         />
       )}
-            {weatherKey && (
+            {weatherEnabled && (
               <WeatherWidget weather={weatherData} loading={loading} onChooseCity={openCityModal} />
             )}
             {showDevTools && (
