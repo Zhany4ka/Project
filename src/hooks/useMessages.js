@@ -31,8 +31,11 @@ export function useMessages() {
     const existing = messages.some(message => message.id === id);
     if (!existing) return { ok: false, error: 'message-not-found' };
 
+    const textCheck = validateMessageText(newText);
+    if (!textCheck.valid) return { ok: false, error: textCheck.error };
+
     const nextMessages = messages.map(message =>
-      (message.id === id ? { ...message, text: newText } : message));
+      (message.id === id ? { ...message, text: textCheck.text } : message));
     if (!replaceMessages(nextMessages)) {
       return { ok: false, error: 'storage-unavailable' };
     }

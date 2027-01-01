@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { MESSAGES_STORAGE_KEY } from '../chatHistory';
+import { MAX_MESSAGE_LENGTH } from '../messageRules';
 import { useMessages } from './useMessages';
 
 function storedMessages() {
@@ -135,6 +136,46 @@ test('editMessage reports an unknown id', () => {
   });
 
   expect(response).toEqual({ ok: false, error: 'message-not-found' });
+  expect(storedMessages()).toEqual([existing]);
+});
+
+test('editMessage trims the new text before storing it', () => {
+  seed([existing]);
+  const { result } = renderHook(() => useMessages());
+
+  act(() => {
+    result.current.editMessage('m1', '  Updated text  ');
+  });
+
+  expect(result.current.messages[0].text).toBe('Updated text');
+  expect(storedMessages()[0].text).toBe('Updated text');
+});
+
+test('editMessage rejects blank text and keeps the original message', () => {
+  seed([existing]);
+  const { result } = renderHook(() => useMessages());
+
+  let response;
+  act(() => {
+    response = result.current.editMessage('m1', '   ');
+  });
+
+  expect(response).toEqual({ ok: false, error: 'message-required' });
+  expect(result.current.messages[0].text).toBe('Hello');
+  expect(storedMessages()).toEqual([existing]);
+});
+
+test('editMessage rejects text longer than the limit', () => {
+  seed([existing]);
+  const { result } = renderHook(() => useMessages());
+
+  let response;
+  act(() => {
+    response = result.current.editMessage('m1', 'a'.repeat(MAX_MESSAGE_LENGTH + 1));
+  });
+
+  expect(response).toEqual({ ok: false, error: 'message-too-long' });
+  expect(result.current.messages[0].text).toBe('Hello');
   expect(storedMessages()).toEqual([existing]);
 });
 
