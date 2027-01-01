@@ -736,3 +736,44 @@ color: #B71C1C;
   cursor: progress;
   opacity: 0.6;
 }
+
+.modal-content:focus {
+  outline: none;
+}
+
+.modal-content form {
+  margin: 0;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #555;
+  font-size: 16px;
+  line-height: 1;
+  padding: 4px 6px;
+  border-radius: 4px;
+}
+
+.modal-close:hover {
+  background: #f0f0f0;
+}
+
+.modal-error {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  color: #b71c1c;
+  background-color: #fdecea;
+  border: 1px solid #f5c2c0;
+  font-size: 14px;
+}
+
+.modal-footer button.danger {
+  background-color: #c62828;
+}
+
+.modal-footer button.danger:hover {
+  background-color: #a61b1b;
+}
