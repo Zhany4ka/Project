@@ -1,76 +1,154 @@
-# Getting Started with Create React App
+# Локальный чат
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Демонстрационное одностраничное приложение для обмена сообщениями, созданное на React (Create React App).
+У приложения **нет сервера**: аккаунты, история переписки, вложения, черновики и настройки хранятся в
+`localStorage` браузера. Это делает проект удобным для изучения React и для локального использования,
+но означает, что «чат» работает только в пределах одного браузера и профиля.
 
-## Optional weather widget
+## Возможности
 
-Create an untracked `.env.local` file with `REACT_APP_OPENWEATHER_API_KEY=your_key` and restart the development server. The widget is hidden when the key is absent. Use the city picker if location access is denied.
+- Регистрация и вход в локальный аккаунт с проверкой имени пользователя и пароля.
+- Пароли не хранятся в открытом виде: используются PBKDF2-HMAC-SHA-256, случайная соль и 310 000 итераций.
+- История сообщений: отправка, редактирование и удаление своих сообщений, ответы с переходом к оригиналу.
+- Вложения до 128 КБ, которые сохраняются вместе с сообщением и переживают перезагрузку страницы.
+- Поиск по тексту, автору и имени вложения, экспорт истории в JSON.
+- Черновик неотправленного сообщения сохраняется для текущего пользователя.
+- История, настройки и сессия синхронизируются между вкладками одного браузера.
+- Необязательный погодный виджет (OpenWeatherMap) с выбором города вручную.
+- Локальные переключатели отправки сообщений и файлов для демонстрационной учётной записи `Admin`.
+- Доступный интерфейс: подписи полей, `role="dialog"` с удержанием фокуса, управление меню с клавиатуры,
+  статус-регионы, обработка ошибок через `ErrorBoundary`.
 
-Create React App exposes this setting to the browser bundle. Use it for local development or supply weather data through a server-side proxy for a public deployment.
+## Быстрый старт
 
-## Available Scripts
+Требуется Node.js 18 или новее (проверено на Node 24) и npm.
 
-In the project directory, you can run:
+```bash
+npm ci
+npm start
+```
 
-### `npm start`
+Приложение откроется на [http://localhost:3000](http://localhost:3000). При первом запуске создайте
+аккаунт на странице входа.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+### Погодный виджет (необязательно)
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+Создайте неотслеживаемый файл `.env.local` в корне проекта:
 
-### `npm test`
+```dotenv
+REACT_APP_OPENWEATHER_API_KEY=your_key
+```
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+и перезапустите сервер разработки. Без ключа виджет полностью скрыт. Если ключ задан, приложение один раз
+запрашивает геолокацию; при отказе или отсутствии поддержки геолокации город можно выбрать вручную.
 
-### `npm run build`
+Create React App встраивает значение переменной в клиентский бандл, поэтому ключ виден любому посетителю.
+Для публичного развёртывания передавайте погодные данные через собственный серверный прокси, а не
+размещайте ключ в клиенте.
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## Скрипты
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+| Команда | Назначение |
+| --- | --- |
+| `npm start` | Сервер разработки с горячей перезагрузкой. |
+| `npm run build` | Production-сборка в каталог `build`. |
+| `npm test` | Jest в интерактивном режиме. |
+| `npm run test:ci` | Однократный прогон тестов без наблюдения за файлами. |
+| `npm run verify` | `test:ci`, затем production-сборка. |
+| `npm run eject` | Необратимый выход из Create React App (не используется проектом). |
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+Для проверки так, как это делает CI, задайте `CI=true` (в PowerShell: `$env:CI='true'; npm run verify`).
+В этом режиме предупреждения сборки считаются ошибками. В CI-системе выполните `npm ci`, затем
+`npm run test:ci` с `CI=true` и `npm run build` с `CI=true`.
 
-### `npm run eject`
+## Архитектура
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+```
+src/
+  index.js                 точка входа: StrictMode, ErrorBoundary, App
+  App.js                   маршрутизация (/login, /chat) и сессия через useSession
+  AuthComponent.js         форма входа и регистрации
+  ChatComponent.js         композиция чата: сообщения, поиск, экспорт, модалки
+  Message.js               пузырь сообщения, меню действий, переход к оригиналу ответа
+  ErrorBoundary.js         запасной экран при ошибке рендера
+  auth/
+    validation.js          правила имени пользователя и пароля
+    passwordHash.js        PBKDF2, формат записи, проверка пароля
+    authService.js         регистрация, вход, миграция старых паролей
+    session.js             чтение/запись демо-сессии
+    useSession.js          хук сессии (включая синхронизацию вкладок)
+    messages.js            тексты ошибок аутентификации
+  hooks/
+    useMessages.js         история сообщений и все её изменения
+    useChatSettings.js     переключатели отправки
+    useWeather.js          геолокация и загрузка погоды
+  components/
+    Modal.js               доступное модальное окно
+    MessageComposer.js     ввод текста, вложения, черновик
+    WeatherWidget.js       отображение погоды
+    DevToolsPanel.js       локальная панель Admin
+  chatHistory.js           чтение/запись истории, создание и нормализация сообщений
+  messageRules.js          лимиты и тексты ошибок чата
+  messageSearch.js         фильтрация сообщений
+  exportHistory.js         формат экспорта истории
+  download.js              скачивание файла через Blob
+  draftStorage.js          черновики
+  fileAttachments.js       чтение вложений в data URL
+  clipboard.js             копирование текста с запасным способом
+  formatTimestamp.js       форматирование времени
+  weather.js               клиент OpenWeatherMap и нормализация ответа
+```
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+Модули с бизнес-логикой не зависят от React и покрыты отдельными unit-тестами; компоненты и хуки
+проверяются через React Testing Library. Тестовая среда (jsdom) получает Web Crypto и `TextEncoder`
+из Node в `src/setupTests.js`, в браузере используется нативный Web Crypto.
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+## Данные и приватность
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+Всё состояние находится в `localStorage` текущего браузера:
 
-## Learn More
+| Ключ | Содержимое |
+| --- | --- |
+| `isAuthenticated`, `currentUser` | демо-сессия; не являются защищённым токеном |
+| `user_<имя>` | запись пароля `pbkdf2-sha256$<итерации>$<соль>$<хеш>` |
+| `all_messages` | история сообщений, включая вложения в виде data URL |
+| `isSendingAllowed`, `isFileSendingAllowed` | локальные переключатели для `Admin` |
+| `chatDraft:<имя>` | неотправленный черновик |
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+- Пароли никогда не записываются в открытом виде и не выводятся в консоль.
+- Аккаунты, созданные старыми версиями приложения, хранили пароль открытым текстом. При следующем
+  успешном входе такой пароль автоматически заменяется PBKDF2-записью; до входа форма показывает
+  предупреждение с количеством таких аккаунтов (без имён). Подробнее — в [SECURITY.md](SECURITY.md).
+- Если Web Crypto недоступен (например, страница открыта по HTTP не с localhost), регистрация и вход
+  отклоняются с пояснением: приложение не откатывается к хранению пароля в открытом виде.
+- Сообщения и вложения не шифруются: любой, у кого есть доступ к профилю браузера или к инструментам
+  разработчика, может их прочитать или изменить. Это локальное демо, а не защищённый мессенджер.
+- Погодный запрос отправляет координаты или название города в OpenWeatherMap. Других сетевых запросов
+  приложение не делает.
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+## Ограничения
 
-### Code Splitting
+- Нет общего сервера: пользователи одного браузера видят одну историю, но разные устройства её не
+  разделяют. Регистрация и «роль» `Admin` полностью клиентские и не являются защитой.
+- `localStorage` обычно ограничен несколькими мегабайтами. Вложения хранятся как base64 и расходуют
+  место быстрее исходного размера; при переполнении сохранение отклоняется с сообщением, а введённый
+  текст остаётся в поле.
+- Экспорт JSON не включает содержимое вложений — только имя файла.
+- Приложение использует `BrowserRouter`. При публикации на статическом хостинге нужно настроить
+  перенаправление всех путей на `index.html`, иначе перезагрузка `/chat` или `/login` вернёт 404.
+  Для локальной проверки сборки подойдёт, например, `npx serve -s build`.
+- Нет восстановления пароля и удаления аккаунта: данные можно удалить, очистив хранилище сайта в
+  настройках браузера.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+## Проверка
 
-### Analyzing the Bundle Size
+```bash
+npm run verify
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+Команда запускает Jest (юнит-тесты модулей, хуков и компонентов) и production-сборку. Отдельные
+наборы можно запускать так: `npm run test:ci -- chatActions`.
 
-### Making a Progressive Web App
+## Лицензия
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+Код распространяется по лицензии MIT.
