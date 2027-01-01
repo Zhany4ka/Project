@@ -58,7 +58,13 @@ function ChatComponent({ currentUser, onLogout }) {
   const [weatherData, setWeatherData] = useState(null);
   const [loading, setLoading] = useState(Boolean(weatherKey));
   const weatherRequest = useRef(null);
-  const [replyingToMessage, setReplyingToMessage] = useState(null);
+  // Store only the id: the message itself is derived from the live history,
+  // so edits and deletions of the original are reflected in the reply banner
+  // and in the snapshot saved when the reply is sent.
+  const [replyingToId, setReplyingToId] = useState(null);
+  const replyingToMessage = replyingToId
+    ? messages.find(message => message.id === replyingToId) || null
+    : null;
   const [modal, setModal] = useState(null);
   const [customModalTitle, setCustomModalTitle] = useState("");
   const [customModalBody, setCustomModalBody] = useState("");
@@ -134,7 +140,7 @@ function ChatComponent({ currentUser, onLogout }) {
       openModal({ title: 'Ошибка', body: chatErrorMessage(result.error) });
       return;
     }
-    setReplyingToMessage(null);
+    setReplyingToId(null);
     setText('');
   };
 
@@ -314,7 +320,7 @@ const handleKeyPress = (event) => {
                             onRequestEdit={openEditModal}
                             onRequestDelete={openDeleteModal}
                             sender={sender}
-                            setReplyingToMessage={setReplyingToMessage}
+                            setReplyingToMessage={(message) => setReplyingToId(message ? message.id : null)}
                             goToOriginalMessage={goToOriginalMessage}
                         />
                     ))}
@@ -323,7 +329,7 @@ const handleKeyPress = (event) => {
             replyingToMessage && (
                 <div className="replying-to">
                     Отвечаете на: {replyingToMessage.text}
-                    <button onClick={() => setReplyingToMessage(null)}>✖</button>
+                    <button onClick={() => setReplyingToId(null)}>✖</button>
                 </div>
             )
         }

@@ -155,3 +155,52 @@ test('keeps the delete dialog open when the history cannot be written', () => {
   expect(screen.getByText('Hello')).toBeInTheDocument();
   setItemSpy.mockRestore();
 });
+
+test('keeps the reply banner and snapshot in sync when the original is edited', () => {
+  seed([message(), message({ id: 'm2', sender: 'Bob', text: 'Bob here' })]);
+  render(<ChatComponent currentUser="Alice" />);
+
+  openMessageMenu('Hello');
+  fireEvent.click(screen.getByRole('button', { name: 'Ответить' }));
+  expect(screen.getByText('Отвечаете на: Hello')).toBeInTheDocument();
+
+  const dialog = openEditDialog('Hello');
+  fireEvent.change(within(dialog).getByLabelText('Новый текст сообщения'), {
+    target: { value: 'Updated original' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Ок' }));
+
+  expect(screen.getByText('Отвечаете на: Updated original')).toBeInTheDocument();
+
+  fireEvent.change(screen.getByPlaceholderText('Введите сообщение...'), {
+    target: { value: 'My reply' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '➤' }));
+
+  const reply = savedMessages().find(item => item.text === 'My reply');
+  expect(reply.replyTo).toEqual({ id: 'm1', sender: 'Alice', text: 'Updated original' });
+  expect(screen.queryByText(/Отвечаете на:/)).not.toBeInTheDocument();
+});
+
+test('drops the reply target when the original message is deleted', () => {
+  seed([message()]);
+  render(<ChatComponent currentUser="Alice" />);
+
+  openMessageMenu('Hello');
+  fireEvent.click(screen.getByRole('button', { name: 'Ответить' }));
+  expect(screen.getByText('Отвечаете на: Hello')).toBeInTheDocument();
+
+  openMessageMenu('Hello');
+  fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+  const dialog = screen.getByRole('dialog', { name: 'Удалить сообщение?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
+  expect(screen.queryByText(/Отвечаете на:/)).not.toBeInTheDocument();
+
+  fireEvent.change(screen.getByPlaceholderText('Введите сообщение...'), {
+    target: { value: 'Message without target' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '➤' }));
+
+  const saved = savedMessages().find(item => item.text === 'Message without target');
+  expect(saved.replyTo).toBeNull();
+});
