@@ -1,7 +1,9 @@
 import {
+  PBKDF2_ITERATIONS,
   constantTimeEqual,
   createPasswordRecord,
   isPasswordRecord,
+  parsePasswordRecord,
   verifyPassword,
 } from './passwordHash';
 import { normalizeUsername, validatePassword, validateUsername } from './validation';
@@ -106,9 +108,24 @@ export async function loginUser(rawUsername, password, storage = defaultStorage(
     } catch {
       return { ok: false, error: 'crypto-unavailable' };
     }
-    return valid
-      ? { ok: true, error: null, username, migrated: false }
-      : { ok: false, error: 'invalid-credentials' };
+    if (!valid) {
+      return { ok: false, error: 'invalid-credentials' };
+    }
+
+    // Records written by an older version may use fewer iterations than the
+    // current policy. Re-hash with the current count after a successful
+    // verification; a failed upgrade must not lock the user out.
+    const parsed = parsePasswordRecord(stored);
+    if (parsed && parsed.iterations < PBKDF2_ITERATIONS) {
+      try {
+        const upgraded = await createPasswordRecord(password);
+        storage.setItem(key, upgraded);
+      } catch {
+        // Keep the still-valid old record.
+      }
+    }
+
+    return { ok: true, error: null, username, migrated: false };
   }
 
   // Legacy plain-text credential. Verify it before touching the stored value.

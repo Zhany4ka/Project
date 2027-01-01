@@ -1,5 +1,11 @@
 import { credentialKey, loginUser, registerUser } from './authService';
-import { createPasswordRecord, isPasswordRecord, verifyPassword } from './passwordHash';
+import {
+  PBKDF2_ITERATIONS,
+  createPasswordRecord,
+  isPasswordRecord,
+  parsePasswordRecord,
+  verifyPassword,
+} from './passwordHash';
 
 const PASSWORD = 'sample-password';
 
@@ -155,6 +161,39 @@ describe('loginUser', () => {
     const record = await createPasswordRecord(PASSWORD, 1500);
     localStorage.setItem('user_Alice', record);
     await expect(loginUser('Alice', PASSWORD)).resolves.toMatchObject({ ok: true });
+  });
+
+  it('upgrades a valid record that uses fewer iterations than the current policy', async () => {
+    const oldRecord = await createPasswordRecord(PASSWORD, 1500);
+    localStorage.setItem('user_Alice', oldRecord);
+
+    const result = await loginUser('Alice', PASSWORD);
+    expect(result).toEqual({ ok: true, error: null, username: 'Alice', migrated: false });
+
+    const newRecord = localStorage.getItem('user_Alice');
+    expect(newRecord).not.toBe(oldRecord);
+    expect(parsePasswordRecord(newRecord).iterations).toBe(PBKDF2_ITERATIONS);
+    await expect(verifyPassword(PASSWORD, newRecord)).resolves.toBe(true);
+  });
+
+  it('still logs in with the old record when the upgrade cannot be saved', async () => {
+    const oldRecord = await createPasswordRecord(PASSWORD, 1500);
+    const storage = {
+      getItem: key => (key === credentialKey('Alice') ? oldRecord : null),
+      setItem: () => { throw new Error('quota'); },
+    };
+
+    await expect(loginUser('Alice', PASSWORD, storage)).resolves.toEqual({
+      ok: true, error: null, username: 'Alice', migrated: false,
+    });
+  });
+
+  it('does not rewrite a record that already uses the current iteration count', async () => {
+    const record = await createPasswordRecord(PASSWORD);
+    localStorage.setItem('user_Alice', record);
+
+    await expect(loginUser('Alice', PASSWORD)).resolves.toMatchObject({ ok: true });
+    expect(localStorage.getItem('user_Alice')).toBe(record);
   });
 
   it('rejects a corrupted PBKDF2 record', async () => {
