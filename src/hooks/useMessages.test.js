@@ -336,3 +336,62 @@ test('deleteMessage lets the author remove their own message', () => {
   expect(result.current.messages).toEqual([existing]);
   expect(storedMessages()).toEqual([existing]);
 });
+
+describe('cross-tab synchronisation', () => {
+  function emitStorage(key) {
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key }));
+    });
+  }
+
+  it('reloads the history when another tab updates the message key', () => {
+    const { result } = renderHook(() => useMessages());
+    expect(result.current.messages).toEqual([]);
+
+    const incoming = { ...existing, id: 'from-other-tab', text: 'Hello from another tab' };
+    localStorage.setItem(MESSAGES_STORAGE_KEY, JSON.stringify([incoming]));
+    emitStorage(MESSAGES_STORAGE_KEY);
+
+    expect(result.current.messages).toEqual([incoming]);
+  });
+
+  it('ignores storage events for unrelated keys', () => {
+    seed([existing]);
+    const { result } = renderHook(() => useMessages());
+
+    localStorage.setItem('someOtherKey', 'value');
+    emitStorage('someOtherKey');
+
+    expect(result.current.messages).toEqual([existing]);
+  });
+
+  it('clears the history when another tab calls localStorage.clear()', () => {
+    seed([existing]);
+    const { result } = renderHook(() => useMessages());
+
+    localStorage.clear();
+    emitStorage(null);
+
+    expect(result.current.messages).toEqual([]);
+  });
+
+  it('recovers from malformed data written by another tab', () => {
+    seed([existing]);
+    const { result } = renderHook(() => useMessages());
+
+    localStorage.setItem(MESSAGES_STORAGE_KEY, '{');
+    emitStorage(MESSAGES_STORAGE_KEY);
+
+    expect(result.current.messages).toEqual([]);
+  });
+
+  it('removes its storage listener on unmount', () => {
+    const removeSpy = jest.spyOn(window, 'removeEventListener');
+    const { unmount } = renderHook(() => useMessages());
+
+    unmount();
+
+    expect(removeSpy).toHaveBeenCalledWith('storage', expect.any(Function));
+    removeSpy.mockRestore();
+  });
+});

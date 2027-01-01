@@ -1,5 +1,10 @@
-import { useCallback, useState } from 'react';
-import { createMessage, readMessages, saveMessages } from '../chatHistory';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  MESSAGES_STORAGE_KEY,
+  createMessage,
+  readMessages,
+  saveMessages,
+} from '../chatHistory';
 import { validateMessageText } from '../messageRules';
 
 /**
@@ -9,6 +14,17 @@ import { validateMessageText } from '../messageRules';
  */
 export function useMessages() {
   const [messages, setMessages] = useState(() => readMessages());
+
+  // Keep several open tabs of the same browser in sync. The storage event is
+  // fired in every other tab when this tab writes the history (or clears it).
+  useEffect(() => {
+    const handleStorage = (event) => {
+      if (event.key !== null && event.key !== MESSAGES_STORAGE_KEY) return;
+      setMessages(readMessages());
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
 
   const replaceMessages = useCallback((nextMessages) => {
     if (!saveMessages(nextMessages)) return false;
