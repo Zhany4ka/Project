@@ -5,6 +5,7 @@ import { Message, clampMenuPosition } from './Message';
 const handlers = {
   onRequestEdit: jest.fn(),
   onRequestDelete: jest.fn(),
+  onRequestCopy: jest.fn(),
   setReplyingToMessage: jest.fn(),
   goToOriginalMessage: jest.fn(),
 };
@@ -134,6 +135,7 @@ describe('actions menu', () => {
     expect(within(menu).getAllByRole('menuitem').map(item => item.textContent)).toEqual([
       'Редактировать',
       'Удалить',
+      'Копировать',
       'Ответить',
     ]);
     expect(within(menu).getByRole('menuitem', { name: 'Редактировать' })).toHaveFocus();
@@ -158,6 +160,11 @@ describe('actions menu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
 
     openOwnMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Копировать' }));
+    expect(handlers.onRequestCopy).toHaveBeenCalledWith(ownMessage);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    openOwnMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Ответить' }));
     expect(handlers.setReplyingToMessage).toHaveBeenCalledWith(ownMessage);
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
@@ -167,7 +174,7 @@ describe('actions menu', () => {
     renderMessage(foreignMessage);
     fireEvent.click(screen.getByRole('button', { name: 'Действия с сообщением от Bob' }));
 
-    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Ответить']);
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Копировать', 'Ответить']);
   });
 
   test('right-click opens the menu and Escape returns focus to the trigger', () => {
@@ -193,13 +200,15 @@ describe('actions menu', () => {
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
     expect(items[2]).toHaveFocus();
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(items[3]).toHaveFocus();
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
     expect(items[0]).toHaveFocus();
     fireEvent.keyDown(menu, { key: 'ArrowUp' });
-    expect(items[2]).toHaveFocus();
+    expect(items[3]).toHaveFocus();
     fireEvent.keyDown(menu, { key: 'Home' });
     expect(items[0]).toHaveFocus();
     fireEvent.keyDown(menu, { key: 'End' });
-    expect(items[2]).toHaveFocus();
+    expect(items[3]).toHaveFocus();
 
     fireEvent.keyDown(menu, { key: 'Tab' });
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();

@@ -5,6 +5,7 @@ import WeatherWidget from './components/WeatherWidget';
 import DevToolsPanel from './components/DevToolsPanel';
 import { chatErrorMessage } from './messageRules';
 import { prepareAttachment } from './fileAttachments';
+import { copyText } from './clipboard';
 import { useChatSettings } from './hooks/useChatSettings';
 import { useMessages } from './hooks/useMessages';
 import { useWeather } from './hooks/useWeather';
@@ -17,8 +18,13 @@ function ChatComponent({ currentUser, onLogout }) {
   const targetTimer = useRef(null);
   const messagesRef = useRef(null);
   const previousMessageCount = useRef(messages.length);
+  const copyTimer = useRef(null);
+  const [copyStatus, setCopyStatus] = useState('');
 
-  useEffect(() => () => clearTimeout(targetTimer.current), []);
+  useEffect(() => () => {
+    clearTimeout(targetTimer.current);
+    clearTimeout(copyTimer.current);
+  }, []);
   useEffect(() => {
     // Follow the conversation when it grows, but do not jump on the initial
     // render or when a message is deleted.
@@ -119,6 +125,22 @@ function ChatComponent({ currentUser, onLogout }) {
       },
     });
   };
+
+  const handleCopy = async (message) => {
+    const copied = await copyText(message.text);
+    if (copyTimer.current) clearTimeout(copyTimer.current);
+    if (copied) {
+      setCopyStatus('Текст сообщения скопирован.');
+      copyTimer.current = setTimeout(() => setCopyStatus(''), 2000);
+    } else {
+      setCopyStatus('');
+      openModal({
+        title: 'Не удалось скопировать',
+        body: 'Браузер не разрешил доступ к буферу обмена. Выделите текст сообщения и скопируйте его вручную.',
+      });
+    }
+  };
+
   const toggleDevTools = () => setShowDevTools((open) => !open);
 
   const openModal = (content) => {
@@ -173,6 +195,9 @@ const openCityModal = () => {
             {weatherEnabled && (
               <WeatherWidget weather={weatherData} loading={loading} onChooseCity={openCityModal} />
             )}
+            {copyStatus && (
+              <span className="visually-hidden" role="status">{copyStatus}</span>
+            )}
             {showDevTools && (
               <DevToolsPanel
                 isSendingAllowed={isSendingAllowed}
@@ -196,6 +221,7 @@ const openCityModal = () => {
                                 message={message}
                                 onRequestEdit={openEditModal}
                                 onRequestDelete={openDeleteModal}
+                                onRequestCopy={handleCopy}
                                 sender={currentUser}
                                 setReplyingToMessage={(message) => setReplyingToId(message ? message.id : null)}
                                 goToOriginalMessage={goToOriginalMessage}

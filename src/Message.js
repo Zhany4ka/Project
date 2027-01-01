@@ -25,6 +25,7 @@ export function Message({
   isTargeted = Boolean(message.isTargeted),
   onRequestEdit,
   onRequestDelete,
+  onRequestCopy,
   sender,
   setReplyingToMessage,
   goToOriginalMessage,
@@ -228,6 +229,12 @@ export function Message({
               </button>
             </>
           )}
+          <button type="button" role="menuitem" className={menuItemClass} onClick={() => {
+            onRequestCopy(message);
+            setShowContextMenu(false);
+          }}>
+            Копировать
+          </button>
           <button type="button" role="menuitem" className={menuItemClass} onClick={() => {
             setReplyingToMessage(message);
             setShowContextMenu(false);

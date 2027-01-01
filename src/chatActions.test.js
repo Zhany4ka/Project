@@ -334,6 +334,52 @@ test('cancels a pending reply through an accessible banner button', () => {
   expect(savedMessages()[savedMessages().length - 1].replyTo).toBeNull();
 });
 
+test('copies the text of a message and announces success', async () => {
+  const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const writeText = jest.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+
+  try {
+    seed([message(), message({ id: 'm2', sender: 'Bob', text: 'Bob copy text' })]);
+    const { unmount } = render(<ChatComponent currentUser="Alice" />);
+    openMessageMenu('Bob copy text');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Копировать' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Текст сообщения скопирован.');
+    expect(writeText).toHaveBeenCalledWith('Bob copy text');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    unmount();
+  } finally {
+    if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
+    else delete navigator.clipboard;
+  }
+});
+
+test('explains when the browser refuses clipboard access', async () => {
+  const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const originalExecCommand = document.execCommand;
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: jest.fn().mockRejectedValue(new Error('denied')) },
+  });
+  delete document.execCommand;
+
+  try {
+    seed([message()]);
+    render(<ChatComponent currentUser="Alice" />);
+    openMessageMenu('Hello');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Копировать' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Не удалось скопировать' })).toHaveTextContent(
+      'Браузер не разрешил доступ к буферу обмена.',
+    );
+  } finally {
+    if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
+    else delete navigator.clipboard;
+    if (originalExecCommand !== undefined) document.execCommand = originalExecCommand;
+  }
+});
+
 test('rejects an oversized attachment, keeps the draft and sends nothing', async () => {
   render(<ChatComponent currentUser="Alice" />);
   const input = document.querySelector('input[type="file"]');

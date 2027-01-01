@@ -884,6 +884,18 @@ color: #B71C1C;
   white-space: nowrap;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .error-boundary {
   box-sizing: border-box;
   min-height: 100vh;
