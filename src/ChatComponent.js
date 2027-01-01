@@ -1,6 +1,6 @@
-﻿import { Message } from './Message';
-import { createMessage, readMessages, saveMessages } from './chatHistory';
+import { Message } from './Message';
 import { chatErrorMessage } from './messageRules';
+import { useMessages } from './hooks/useMessages';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './App.css';
 
@@ -34,7 +34,7 @@ function ChatComponent({ currentUser, onLogout }) {
   // eslint-disable-next-line no-unused-vars
   const [authenticated, setAuthenticated] = useState(false);
 ;
-  const [messages, setMessages] = useState(readMessages);
+  const { messages, sendMessage, editMessage, deleteMessage } = useMessages();
   const [targetId, setTargetId] = useState(null);
   const targetTimer = useRef(null);
 
@@ -110,66 +110,51 @@ function ChatComponent({ currentUser, onLogout }) {
   }, [requestWeather, weatherKey]);
 
   const handleSend = () => {
-      if ((isSendingAllowed || currentUser === "Admin") && sender.trim() && text.trim() && (isFileSendingAllowed || !file)) {
-          const newMessage = createMessage({
-            sender,
-            text,
-            timestamp: new Date().toISOString(),
-            file: file ? URL.createObjectURL(file) : null,
-            fileName: file ? file.name : null,
-            replyTo: replyingToMessage
-              ? { id: replyingToMessage.id, sender: replyingToMessage.sender, text: replyingToMessage.text }
-              : null,
-          });
-          const updatedMessages = [...messages, newMessage];
-          if (!saveMessages(updatedMessages)) {
-            openModal({
-              title: 'Ошибка',
-              body: chatErrorMessage('storage-unavailable')
-            });
-            return;
-          }
-          setReplyingToMessage(null);
-          setMessages(updatedMessages);
-          setText("");
-      } else if (!isSendingAllowed && currentUser !== "Admin") {
-        openModal({
-            title: 'Ошибка',
-            body: 'Отправка сообщений временно ограничена.'
-          });
-      } else {
-        openModal({
-            title: 'Ошибка',
-            body: 'Введите сообщение'
-          });
-      }
+    const canSend = isSendingAllowed || currentUser === 'Admin';
+    const fileAllowed = isFileSendingAllowed || !file;
+
+    if (!canSend) {
+      openModal({ title: 'Ошибка', body: chatErrorMessage('sending-disabled') });
+      return;
+    }
+    if (!text.trim()) {
+      openModal({ title: 'Ошибка', body: chatErrorMessage('message-required') });
+      return;
+    }
+    if (!fileAllowed) {
+      openModal({ title: 'Ошибка', body: chatErrorMessage('attachment-disabled') });
+      return;
+    }
+
+    const result = sendMessage({
+      sender,
+      text,
+      file: file ? URL.createObjectURL(file) : null,
+      fileName: file ? file.name : null,
+      replyTo: replyingToMessage
+        ? { id: replyingToMessage.id, sender: replyingToMessage.sender, text: replyingToMessage.text }
+        : null,
+    });
+    if (!result.ok) {
+      openModal({ title: 'Ошибка', body: chatErrorMessage(result.error) });
+      return;
+    }
+    setReplyingToMessage(null);
+    setText('');
   };
 
-  const handleEdit = (index, newText) => {
-      const updatedMessages = messages.map((message, i) => i === index
-        ? { ...message, text: newText }
-        : message);
-      if (!saveMessages(updatedMessages)) {
-        openModal({
-          title: 'Ошибка',
-          body: chatErrorMessage('storage-unavailable')
-        });
-        return;
-      }
-      setMessages(updatedMessages);
+  const handleEdit = (id, newText) => {
+    const result = editMessage(id, newText);
+    if (!result.ok) {
+      openModal({ title: 'Ошибка', body: chatErrorMessage(result.error) });
+    }
   };
 
-  const handleDelete = (index) => {
-      const updatedMessages = [...messages];
-      updatedMessages.splice(index, 1);
-      if (!saveMessages(updatedMessages)) {
-        openModal({
-          title: 'Ошибка',
-          body: chatErrorMessage('storage-unavailable')
-        });
-        return;
-      }
-      setMessages(updatedMessages);
+  const handleDelete = (id) => {
+    const result = deleteMessage(id);
+    if (!result.ok) {
+      openModal({ title: 'Ошибка', body: chatErrorMessage(result.error) });
+    }
   };
   const toggleDevTools = () => {
     setShowDevTools(!showDevTools);
@@ -341,13 +326,13 @@ const handleKeyPress = (event) => {
         <button className="logout-button" onClick={handleLogout}>Выход</button>
     </>
                 <div id="messages">
-                    {messages.map((message, index) => (
+                    {messages.map((message) => (
                         <Message
                             key={message.id}
                             isTargeted={message.id === targetId}
                             message={message}
-                            onEdit={(newText) => handleEdit(index, newText)}
-                            onDelete={() => handleDelete(index)}
+                            onEdit={(newText) => handleEdit(message.id, newText)}
+                            onDelete={() => handleDelete(message.id)}
                             sender={sender}
                             setReplyingToMessage={setReplyingToMessage}
                             goToOriginalMessage={goToOriginalMessage}

@@ -1,0 +1,205 @@
+import { act, renderHook } from '@testing-library/react';
+import { MESSAGES_STORAGE_KEY } from '../chatHistory';
+import { useMessages } from './useMessages';
+
+function storedMessages() {
+  return JSON.parse(localStorage.getItem(MESSAGES_STORAGE_KEY));
+}
+
+function seed(messages) {
+  localStorage.setItem(MESSAGES_STORAGE_KEY, JSON.stringify(messages));
+}
+
+const existing = {
+  id: 'm1',
+  sender: 'Alice',
+  text: 'Hello',
+  timestamp: '2025-01-01T12:00:00.000Z',
+  reported: false,
+  file: null,
+  fileName: null,
+  replyTo: null,
+};
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+test('loads the stored history on mount', () => {
+  seed([existing]);
+  const { result } = renderHook(() => useMessages());
+  expect(result.current.messages).toEqual([existing]);
+});
+
+test('starts with an empty list when the history is corrupt', () => {
+  localStorage.setItem(MESSAGES_STORAGE_KEY, '{');
+  const { result } = renderHook(() => useMessages());
+  expect(result.current.messages).toEqual([]);
+});
+
+test('sendMessage trims and stores a complete message', () => {
+  const { result } = renderHook(() => useMessages());
+
+  let response;
+  act(() => {
+    response = result.current.sendMessage({
+      sender: ' Alice ',
+      text: '  Hello  ',
+      replyTo: { id: 'orig', sender: 'Bob', text: 'Earlier', extra: 'ignored' },
+    });
+  });
+
+  expect(response.ok).toBe(true);
+  expect(response.error).toBeNull();
+  expect(response.message).toMatchObject({
+    sender: 'Alice',
+    text: 'Hello',
+    reported: false,
+    file: null,
+    replyTo: { id: 'orig', sender: 'Bob', text: 'Earlier' },
+  });
+  expect(response.message.id).toMatch(/^[0-9a-f]{32}$/);
+  expect(Date.parse(response.message.timestamp)).not.toBeNaN();
+  expect(result.current.messages).toEqual([response.message]);
+  expect(storedMessages()).toEqual([response.message]);
+});
+
+test('sendMessage appends to the existing history without mutating it', () => {
+  seed([existing]);
+  const { result } = renderHook(() => useMessages());
+
+  act(() => {
+    result.current.sendMessage({ sender: 'Alice', text: 'Second' });
+  });
+
+  expect(result.current.messages).toHaveLength(2);
+  expect(result.current.messages[0]).toEqual(existing);
+  expect(result.current.messages[1].text).toBe('Second');
+  expect(storedMessages()).toHaveLength(2);
+});
+
+test('sendMessage rejects blank text without writing to storage', () => {
+  const { result } = renderHook(() => useMessages());
+
+  let response;
+  act(() => {
+    response = result.current.sendMessage({ sender: 'Alice', text: '   ' });
+  });
+
+  expect(response).toEqual({ ok: false, error: 'message-required' });
+  expect(result.current.messages).toEqual([]);
+  expect(localStorage.getItem(MESSAGES_STORAGE_KEY)).toBeNull();
+});
+
+test('sendMessage reports a storage failure and leaves state unchanged', () => {
+  seed([existing]);
+  const { result } = renderHook(() => useMessages());
+  const setItemSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('QuotaExceededError');
+  });
+
+  try {
+    let response;
+    act(() => {
+      response = result.current.sendMessage({ sender: 'Alice', text: 'New' });
+    });
+    expect(response).toEqual({ ok: false, error: 'storage-unavailable' });
+    expect(result.current.messages).toEqual([existing]);
+  } finally {
+    setItemSpy.mockRestore();
+  }
+});
+
+test('editMessage replaces the text of the message with the given id', () => {
+  seed([existing, { ...existing, id: 'm2', text: 'Other' }]);
+  const { result } = renderHook(() => useMessages());
+
+  let response;
+  act(() => {
+    response = result.current.editMessage('m2', 'Edited');
+  });
+
+  expect(response).toEqual({ ok: true, error: null });
+  expect(result.current.messages.find(message => message.id === 'm1').text).toBe('Hello');
+  expect(result.current.messages.find(message => message.id === 'm2').text).toBe('Edited');
+  expect(storedMessages().find(message => message.id === 'm2').text).toBe('Edited');
+});
+
+test('editMessage reports an unknown id', () => {
+  seed([existing]);
+  const { result } = renderHook(() => useMessages());
+
+  let response;
+  act(() => {
+    response = result.current.editMessage('missing', 'Edited');
+  });
+
+  expect(response).toEqual({ ok: false, error: 'message-not-found' });
+  expect(storedMessages()).toEqual([existing]);
+});
+
+test('editMessage keeps state when storage rejects the write', () => {
+  seed([existing]);
+  const { result } = renderHook(() => useMessages());
+  const setItemSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('QuotaExceededError');
+  });
+
+  try {
+    let response;
+    act(() => {
+      response = result.current.editMessage('m1', 'Edited');
+    });
+    expect(response).toEqual({ ok: false, error: 'storage-unavailable' });
+    expect(result.current.messages[0].text).toBe('Hello');
+  } finally {
+    setItemSpy.mockRestore();
+  }
+});
+
+test('deleteMessage removes only the message with the given id', () => {
+  seed([existing, { ...existing, id: 'm2', text: 'Other' }]);
+  const { result } = renderHook(() => useMessages());
+
+  let response;
+  act(() => {
+    response = result.current.deleteMessage('m1');
+  });
+
+  expect(response).toEqual({ ok: true, error: null });
+  expect(result.current.messages).toHaveLength(1);
+  expect(result.current.messages[0].id).toBe('m2');
+  expect(storedMessages()).toHaveLength(1);
+});
+
+test('deleteMessage reports an unknown id', () => {
+  seed([existing]);
+  const { result } = renderHook(() => useMessages());
+
+  let response;
+  act(() => {
+    response = result.current.deleteMessage('missing');
+  });
+
+  expect(response).toEqual({ ok: false, error: 'message-not-found' });
+  expect(storedMessages()).toEqual([existing]);
+});
+
+test('deleteMessage keeps state when storage rejects the write', () => {
+  seed([existing]);
+  const { result } = renderHook(() => useMessages());
+  const setItemSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('QuotaExceededError');
+  });
+
+  try {
+    let response;
+    act(() => {
+      response = result.current.deleteMessage('m1');
+    });
+    expect(response).toEqual({ ok: false, error: 'storage-unavailable' });
+    expect(result.current.messages).toEqual([existing]);
+  } finally {
+    setItemSpy.mockRestore();
+  }
+});

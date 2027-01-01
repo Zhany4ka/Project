@@ -1,0 +1,54 @@
+import { useCallback, useState } from 'react';
+import { createMessage, readMessages, saveMessages } from '../chatHistory';
+import { validateMessageText } from '../messageRules';
+
+/**
+ * Owns the message list and all mutations of the local history. Every
+ * mutation returns { ok, error } and only updates React state after the new
+ * history was persisted successfully.
+ */
+export function useMessages() {
+  const [messages, setMessages] = useState(() => readMessages());
+
+  const replaceMessages = useCallback((nextMessages) => {
+    if (!saveMessages(nextMessages)) return false;
+    setMessages(nextMessages);
+    return true;
+  }, []);
+
+  const sendMessage = useCallback((draft) => {
+    const textCheck = validateMessageText(draft && draft.text);
+    if (!textCheck.valid) return { ok: false, error: textCheck.error };
+
+    const message = createMessage({ ...draft, text: textCheck.text });
+    if (!replaceMessages([...messages, message])) {
+      return { ok: false, error: 'storage-unavailable' };
+    }
+    return { ok: true, error: null, message };
+  }, [messages, replaceMessages]);
+
+  const editMessage = useCallback((id, newText) => {
+    const existing = messages.some(message => message.id === id);
+    if (!existing) return { ok: false, error: 'message-not-found' };
+
+    const nextMessages = messages.map(message =>
+      (message.id === id ? { ...message, text: newText } : message));
+    if (!replaceMessages(nextMessages)) {
+      return { ok: false, error: 'storage-unavailable' };
+    }
+    return { ok: true, error: null };
+  }, [messages, replaceMessages]);
+
+  const deleteMessage = useCallback((id) => {
+    const existing = messages.some(message => message.id === id);
+    if (!existing) return { ok: false, error: 'message-not-found' };
+
+    const nextMessages = messages.filter(message => message.id !== id);
+    if (!replaceMessages(nextMessages)) {
+      return { ok: false, error: 'storage-unavailable' };
+    }
+    return { ok: true, error: null };
+  }, [messages, replaceMessages]);
+
+  return { messages, sendMessage, editMessage, deleteMessage };
+}
