@@ -154,7 +154,7 @@ function App() {
 useEffect(() => {
     const fetchWeatherByCoordinates = async () => {
         try {
-            const apiWeather = "630191d7eb42751452a35aa24e1f0244"; //630191d7eb42751452a35aa24e1f0244
+            const apiWeather = process.env.REACT_APP_OPENWEATHER_API_KEY;
             
             // Получить погоду напрямую по координатам
             const responseWeather = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${location.latitude}&lon=${location.longitude}&units=metric&lang=ru&APPID=${apiWeather}`);

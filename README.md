@@ -2,6 +2,12 @@
 
 This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
 
+## Optional weather widget
+
+Create an untracked `.env.local` file with `REACT_APP_OPENWEATHER_API_KEY=your_key` and restart the development server. The widget is hidden when the key is absent. Use the city picker if location access is denied.
+
+Create React App exposes this setting to the browser bundle. Use it for local development or supply weather data through a server-side proxy for a public deployment.
+
 ## Available Scripts
 
 In the project directory, you can run:

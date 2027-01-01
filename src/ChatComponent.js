@@ -1,7 +1,27 @@
 import { Message } from './Message';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './App.css';
-function ChatComponent({ currentUser , onLogout}) {
+
+const weatherUnavailable = 'Не удалось загрузить данные о погоде.';
+
+async function loadWeather(query, weatherKey, signal) {
+  const params = new URLSearchParams({
+    ...query, units: 'metric', lang: 'ru', appid: weatherKey
+  });
+  const response = await fetch('https://api.openweathermap.org/data/2.5/weather?' + params, { signal });
+  if (!response.ok) {
+    throw new Error('Не удалось загрузить данные о погоде.');
+  }
+
+  const data = await response.json();
+  if (!data?.main || !data?.wind || !data?.weather?.[0]) {
+    throw new Error('Ответ сервиса погоды неполный.');
+  }
+  return data;
+}
+
+function ChatComponent({ currentUser, onLogout }) {
+  const weatherKey = process.env.REACT_APP_OPENWEATHER_API_KEY;
   const [sender, setSender] = useState("");
   const [text, setText] = useState("");
   const handleLogout = () => {
@@ -27,9 +47,9 @@ function ChatComponent({ currentUser , onLogout}) {
 
   const fileInputRef = useRef(null);
 
-  const [location, setLocation] = useState(null);
   const [weatherData, setWeatherData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(weatherKey));
+  const weatherRequest = useRef(null);
   const [replyingToMessage, setReplyingToMessage] = useState(null);
   const [isModalOpen, setModalOpen] = useState(false);
   const [modalContent, setModalContent] = useState({
@@ -46,23 +66,42 @@ function ChatComponent({ currentUser , onLogout}) {
     setSender(currentUser);
   }, [currentUser]);
 
-  useEffect(() => {
-    //Определение города по координатам 
-    if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition((position) => {
-            setLocation({
-                latitude: position.coords.latitude,
-                longitude: position.coords.longitude
-            });
-        });
-    } else {
-        openModal({
-          title: "Ошибка",
-          body: "Geolocation не поддерживается вашим браузером."
+  const requestWeather = useCallback(async (query) => {
+    weatherRequest.current?.abort();
+    const controller = new AbortController();
+    weatherRequest.current = controller;
+    setLoading(true);
+    setWeatherData(null);
 
-        })
+    try {
+      const data = await loadWeather(query, weatherKey, controller.signal);
+      if (!controller.signal.aborted) setWeatherData(data);
+    } catch {
+      // Keep the city selector available after a failed request.
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
     }
-}, []);
+  }, [weatherKey]);
+
+  useEffect(() => {
+    let mounted = true;
+    if (weatherKey && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(({ coords }) => {
+        if (mounted && !weatherRequest.current) {
+          requestWeather({ lat: coords.latitude, lon: coords.longitude });
+        }
+      }, () => {
+        if (mounted && !weatherRequest.current) setLoading(false);
+      }, { timeout: 10000 });
+    } else {
+      setLoading(false);
+    }
+    return () => {
+      mounted = false;
+      weatherRequest.current?.abort();
+      weatherRequest.current = null;
+    };
+  }, [requestWeather, weatherKey]);
 
   const handleSend = () => {
       setMessages(messages.map(msg => ({ ...msg, isTargeted: false })));
@@ -114,39 +153,6 @@ function ChatComponent({ currentUser , onLogout}) {
   const toggleDevTools = () => {
     setShowDevTools(!showDevTools);
 };
-useEffect(() => {
-    const fetchWeatherByCoordinates = async () => {
-        try {
-            const apiWeather = "630191d7eb42751452a35aa24e1f0244"; //630191d7eb42751452a35aa24e1f0244
-
-            
-            // Получить погоду напрямую по координатам
-            
-            const responseWeather = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${location.latitude}&lon=${location.longitude}&units=metric&lang=ru&appid=${apiWeather}`);
-
-            const weatherData = await responseWeather.json();
-            console.log(location.latitude, location.longitude)
-            console.log(weatherData);// Данные о погоде
-            if (weatherData && weatherData.main) {  // Проверка на наличие данных о погоде
-              setWeatherData(weatherData);
-          } else {
-              openModal({
-                title: "Ошибка 401",
-                body: "введите API ключ для openweathermap"
-              })
-              console.error("Недостаточно данных для отображения погоды.");
-          }
-            setLoading(false);
-        } catch (error) {
-            console.error("Ошибка при получении данных о погоде:", error);
-            setLoading(false);
-        }
-    };
-
-    if (location) {
-        fetchWeatherByCoordinates();
-    }
-}, [location]);
   const openModal = (content) => {
     setModalContent(content);
     setModalOpen(true);
@@ -182,34 +188,14 @@ useEffect(() => {
         }, 3000);
     }
 }
-const fetchWeatherByCity = async (cityName) => {
-  if (!cityName || !cityName.trim()) {
-    alert("Введите название города на английском")
-    return;
-}
-    try {
-      const apiWeather = "630191d7eb42751452a35aa24e1f0244";   
-      const responseWeather = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${cityName}&units=metric&lang=ru&appid=${apiWeather}`);
-      const weatherData = await responseWeather.json();
-      if (weatherData && weatherData.main) {
-        setWeatherData(weatherData);
-    } else {
-        openModal({
-          title: "Ошибка 404",
-          body: "Название города недействительно , его либо не существует в базе данных openweathermap , либо вы ввели город не на английском . Попробуйте еще раз"
-        })
-        console.error("Недостаточно данных для отображения погоды.");
-    }
-      setLoading(false);
-  }  catch (error) {
-      console.error("Ошибка при получении данных о погоде:", error);
-      setLoading(false);
-  }
-  }
+const fetchWeatherByCity = (cityName) => {
+  const city = cityName.trim();
+  if (city) requestWeather({ q: city });
+};
 const openCityModal = () => {
   openModal({
       title: 'Введите город',
-      body: 'Пожалуйста, введите название города на английском:',
+      body: 'Введите название города:',
       input: true,
       onConfirm: (cityName) => fetchWeatherByCity(cityName)
   });
@@ -252,7 +238,8 @@ const handleKeyPress = (event) => {
           </div>
         </div>
       )}
-            <div className="weather-widget">
+            {weatherKey && <div className="weather-widget">
+              <button className="weather-change-btn" onClick={openCityModal}>Выбрать город</button>
     {
         loading ? (
             <div>Загрузка данных о погоде...</div>
@@ -260,11 +247,10 @@ const handleKeyPress = (event) => {
           <div>
           <div className="weather-header">
               <h3>Погода в {weatherData.name}</h3>
-              <button className="weather-change-btn" onClick={openCityModal}>!</button>
           </div>     
           <div className="weather-info">     
               <img 
-                  src={`http://openweathermap.org/img/wn/${weatherData.weather[0].icon}.png`} 
+                  src={`https://openweathermap.org/img/wn/${weatherData.weather[0].icon}.png`}
                   alt={weatherData.weather[0].description} 
                   className="weather-icon" 
               />
@@ -277,10 +263,10 @@ const handleKeyPress = (event) => {
           </div>
       </div>     
         ) : (
-            <div>Не удалось загрузить данные о погоде.</div>
+            <div>{weatherUnavailable}</div>
         )
     }
-</div>
+</div>}
             {showDevTools && (
             <div className="devToolsPanel">
               <h3>Настройки разработчика</h3>
