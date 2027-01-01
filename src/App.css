@@ -707,3 +707,32 @@ color: #B71C1C;
 #authContainer button.auth-switch:hover {
   background: #eef4fb;
 }
+
+#authContainer .inputWrapper input {
+  padding-right: 44px;
+}
+
+#authContainer button.password-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 16px;
+  line-height: 1;
+  color: #333;
+  cursor: pointer;
+}
+
+#authContainer button.password-toggle:hover {
+  background: #eef4fb;
+}
+
+#authContainer button.password-toggle:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}

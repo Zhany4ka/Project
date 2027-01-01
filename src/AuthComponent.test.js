@@ -218,6 +218,47 @@ test('submits the form when Enter is pressed and reports the busy state', async 
   await waitFor(() => expect(onLogin).toHaveBeenCalledWith('Alice'), { timeout: 5000 });
 });
 
+test('toggles password visibility without changing the value', () => {
+  render(<AuthComponent onLogin={jest.fn()} onRegister={jest.fn()} />);
+  fillPasswords(PASSWORD);
+
+  const input = screen.getByLabelText('Пароль');
+  expect(input).toHaveAttribute('type', 'password');
+
+  const show = screen.getByRole('button', { name: 'Показать пароль' });
+  expect(show).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(show);
+
+  expect(input).toHaveAttribute('type', 'text');
+  expect(input).toHaveValue(PASSWORD);
+  const hide = screen.getByRole('button', { name: 'Скрыть пароль' });
+  expect(hide).toHaveAttribute('aria-pressed', 'true');
+
+  fireEvent.click(hide);
+  expect(input).toHaveAttribute('type', 'password');
+  expect(input).toHaveValue(PASSWORD);
+});
+
+test('keeps confirmation visibility independent and resets it when switching modes', () => {
+  render(<AuthComponent onLogin={jest.fn()} onRegister={jest.fn()} />);
+  goToRegister();
+  fillPasswords(PASSWORD, PASSWORD);
+
+  const password = screen.getByLabelText('Пароль');
+  const confirmation = screen.getByLabelText('Повторите пароль');
+  fireEvent.click(screen.getByRole('button', { name: 'Показать пароль' }));
+  expect(password).toHaveAttribute('type', 'text');
+  expect(confirmation).toHaveAttribute('type', 'password');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Показать подтверждение пароля' }));
+  expect(confirmation).toHaveAttribute('type', 'text');
+
+  goToLogin();
+  goToRegister();
+  expect(screen.getByLabelText('Пароль')).toHaveAttribute('type', 'password');
+  expect(screen.getByLabelText('Повторите пароль')).toHaveAttribute('type', 'password');
+});
+
 test('submits the form in registration mode and shows a mismatch error', async () => {
   const onRegister = jest.fn();
   render(<AuthComponent onLogin={jest.fn()} onRegister={onRegister} />);

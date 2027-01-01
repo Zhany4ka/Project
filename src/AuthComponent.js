@@ -8,6 +8,8 @@ function AuthComponent({ onLogin, onRegister }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -17,6 +19,8 @@ function AuthComponent({ onLogin, onRegister }) {
     setMode(isRegister ? 'login' : 'register');
     setError('');
     setConfirmPassword('');
+    setShowPassword(false);
+    setShowConfirmPassword(false);
   };
 
   const submit = async () => {
@@ -80,7 +84,8 @@ function AuthComponent({ onLogin, onRegister }) {
       <div className="inputWrapper">
         <span className="inputIcon" aria-hidden="true">🔑</span>
         <input
-          type="password"
+          id="auth-password"
+          type={showPassword ? 'text' : 'password'}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Пароль"
@@ -88,12 +93,24 @@ function AuthComponent({ onLogin, onRegister }) {
           autoComplete={isRegister ? 'new-password' : 'current-password'}
           disabled={busy}
         />
+        <button
+          type="button"
+          className="password-toggle"
+          onClick={() => setShowPassword((visible) => !visible)}
+          aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
+          aria-pressed={showPassword}
+          aria-controls="auth-password"
+          disabled={busy}
+        >
+          <span aria-hidden="true">{showPassword ? '🙈' : '👁'}</span>
+        </button>
       </div>
       {isRegister && (
         <div className="inputWrapper">
           <span className="inputIcon" aria-hidden="true">🔒</span>
           <input
-            type="password"
+            id="auth-confirm-password"
+            type={showConfirmPassword ? 'text' : 'password'}
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             placeholder="Повторите пароль"
@@ -101,6 +118,17 @@ function AuthComponent({ onLogin, onRegister }) {
             autoComplete="new-password"
             disabled={busy}
           />
+          <button
+            type="button"
+            className="password-toggle"
+            onClick={() => setShowConfirmPassword((visible) => !visible)}
+            aria-label={showConfirmPassword ? 'Скрыть подтверждение пароля' : 'Показать подтверждение пароля'}
+            aria-pressed={showConfirmPassword}
+            aria-controls="auth-confirm-password"
+            disabled={busy}
+          >
+            <span aria-hidden="true">{showConfirmPassword ? '🙈' : '👁'}</span>
+          </button>
         </div>
       )}
       {isRegister && (
