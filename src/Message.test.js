@@ -1,11 +1,10 @@
-import { render } from '@testing-library/react';
+﻿import { render } from '@testing-library/react';
 import { Message } from './Message';
 
 const handlers = {
-  onEdit: jest.fn(),
-  onDelete: jest.fn(),
+  onRequestEdit: jest.fn(),
+  onRequestDelete: jest.fn(),
   setReplyingToMessage: jest.fn(),
-  openModal: jest.fn(),
   goToOriginalMessage: jest.fn(),
 };
 

@@ -1,7 +1,15 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { formatFullTimestamp, formatTimestamp, parseTimestamp } from './formatTimestamp';
 
-export function Message({ message, isTargeted = Boolean(message.isTargeted), onEdit, onDelete, sender, setReplyingToMessage, openModal, goToOriginalMessage }) {
+export function Message({
+  message,
+  isTargeted = Boolean(message.isTargeted),
+  onRequestEdit,
+  onRequestDelete,
+  sender,
+  setReplyingToMessage,
+  goToOriginalMessage,
+}) {
   const messageRef = useRef(null);
   const timestampDate = parseTimestamp(message.timestamp);
   useEffect(() => {
@@ -51,31 +59,23 @@ export function Message({ message, isTargeted = Boolean(message.isTargeted), onE
         >
           {message.sender === sender && (
             <>
-              <button onClick={() => {
-                openModal({
-                  title: "Редактировать сообщение",
-                  body: "Введите новый текст сообщения:",
-                  input: true,
-                  onConfirm: (inputValue) => {
-                    const newText = inputValue;
-                    if (newText !== null) onEdit(newText);
-                  }
-                });
-                setShowContextMenu(false); // закрываем меню после клика
+              <button type="button" onClick={() => {
+                onRequestEdit(message);
+                setShowContextMenu(false);
               }}>
                 Редактировать
               </button>
-              <button onClick={() => {
-                onDelete();
-                setShowContextMenu(false); // закрываем меню после клика
+              <button type="button" onClick={() => {
+                onRequestDelete(message);
+                setShowContextMenu(false);
               }}>
                 Удалить
               </button>
             </>
           )}
-          <button onClick={() => {
+          <button type="button" onClick={() => {
             setReplyingToMessage(message);
-            setShowContextMenu(false); // закрываем меню после клика
+            setShowContextMenu(false);
           }}>
             Ответить
           </button>

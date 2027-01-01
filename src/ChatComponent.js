@@ -1,4 +1,5 @@
 import { Message } from './Message';
+import Modal from './components/Modal';
 import { chatErrorMessage } from './messageRules';
 import { useChatSettings } from './hooks/useChatSettings';
 import { useMessages } from './hooks/useMessages';
@@ -58,17 +59,10 @@ function ChatComponent({ currentUser, onLogout }) {
   const [loading, setLoading] = useState(Boolean(weatherKey));
   const weatherRequest = useRef(null);
   const [replyingToMessage, setReplyingToMessage] = useState(null);
-  const [isModalOpen, setModalOpen] = useState(false);
-  const [modalContent, setModalContent] = useState({
-  title: '',
-  body: '',
-  input: false,
-  onConfirm: null
-});
+  const [modal, setModal] = useState(null);
   const [customModalTitle, setCustomModalTitle] = useState("");
   const [customModalBody, setCustomModalBody] = useState("");
   const [customModalInput, setCustomModalInput] = useState(false);
-  const [modalInputValue, setModalInputValue] = useState("");
   useEffect(() => {
     setSender(currentUser);
   }, [currentUser]);
@@ -144,11 +138,18 @@ function ChatComponent({ currentUser, onLogout }) {
     setText('');
   };
 
-  const handleEdit = (id, newText) => {
-    const result = editMessage(id, newText, currentUser);
-    if (!result.ok) {
-      openModal({ title: 'Ошибка', body: chatErrorMessage(result.error) });
-    }
+  const openEditModal = (message) => {
+    openModal({
+      title: 'Редактировать сообщение',
+      body: 'Введите новый текст сообщения:',
+      input: true,
+      initialValue: message.text,
+      inputLabel: 'Новый текст сообщения',
+      onConfirm: (newText) => {
+        const result = editMessage(message.id, newText, currentUser);
+        return result.ok ? undefined : chatErrorMessage(result.error);
+      },
+    });
   };
 
   const handleDelete = (id) => {
@@ -161,19 +162,11 @@ function ChatComponent({ currentUser, onLogout }) {
     setShowDevTools(!showDevTools);
 };
   const openModal = (content) => {
-    setModalContent(content);
-    setModalOpen(true);
+    setModal({ input: false, onConfirm: null, ...content });
   };
-  
+
   const closeModal = () => {
-    setModalOpen(false);
-    setModalContent({
-      title: '',
-      body: '',
-      input: false,
-      onConfirm: null
-    });
-    setModalInputValue('');
+    setModal(null);
   };
 
   function goToOriginalMessage(targetMessage) {
@@ -183,16 +176,18 @@ function ChatComponent({ currentUser, onLogout }) {
     setTargetId(targetMessage.id);
     targetTimer.current = setTimeout(() => setTargetId(null), 3000);
   }
-const fetchWeatherByCity = (cityName) => {
-  const city = cityName.trim();
-  if (city) requestWeather({ q: city });
-};
 const openCityModal = () => {
   openModal({
       title: 'Введите город',
       body: 'Введите название города:',
       input: true,
-      onConfirm: (cityName) => fetchWeatherByCity(cityName)
+      inputLabel: 'Название города',
+      onConfirm: (cityName) => {
+        const city = typeof cityName === 'string' ? cityName.trim() : '';
+        if (!city) return 'Введите название города.';
+        requestWeather({ q: city });
+        return undefined;
+      }
   });
 };
 //Убирает необходимость нажимать на кнопку для отправки сообщений (Достаточно нажать Enter)
@@ -205,33 +200,19 @@ const handleKeyPress = (event) => {
   return (
         <div id="chatContainer">
             <div id="header">Чат</div>
-            {isModalOpen && (
-        <div className="modal">
-          <div className="modal-content">
-            <div className="modal-header">
-              <span className="modal-title">{modalContent.title}</span>
-              <button onClick={closeModal}>✖</button>
-            </div>
-            <div className="modal-body">
-              {modalContent.body}
-              {modalContent.input && (
-                <input 
-                  type="text" 
-                  className="modal-input" 
-                  value={modalInputValue} 
-                  onChange={(e) => setModalInputValue(e.target.value)}
-                />
-              )}
-            </div>
-            <div className="modal-footer">
-              <button onClick={() => {
-                  modalContent.onConfirm && modalContent.onConfirm(modalInputValue);
-                  closeModal();
-              }}>Ок</button>
-              <button onClick={closeModal}>Отмена</button>
-            </div>
-          </div>
-        </div>
+            {modal && (
+        <Modal
+          title={modal.title}
+          body={modal.body}
+          input={Boolean(modal.input)}
+          initialValue={modal.initialValue || ''}
+          inputLabel={modal.inputLabel}
+          confirmLabel={modal.confirmLabel}
+          cancelLabel={modal.cancelLabel}
+          danger={Boolean(modal.danger)}
+          onConfirm={modal.onConfirm}
+          onClose={closeModal}
+        />
       )}
             {weatherKey && <div className="weather-widget">
               <button className="weather-change-btn" onClick={openCityModal}>Выбрать город</button>
@@ -324,12 +305,11 @@ const handleKeyPress = (event) => {
                             key={message.id}
                             isTargeted={message.id === targetId}
                             message={message}
-                            onEdit={(newText) => handleEdit(message.id, newText)}
-                            onDelete={() => handleDelete(message.id)}
+                            onRequestEdit={openEditModal}
+                            onRequestDelete={(target) => handleDelete(target.id)}
                             sender={sender}
                             setReplyingToMessage={setReplyingToMessage}
                             goToOriginalMessage={goToOriginalMessage}
-                            openModal={openModal}
                         />
                     ))}
                 </div>

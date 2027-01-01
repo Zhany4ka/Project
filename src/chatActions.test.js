@@ -1,0 +1,122 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import ChatComponent from './ChatComponent';
+import { MESSAGES_STORAGE_KEY } from './chatHistory';
+
+function message(overrides = {}) {
+  return {
+    id: 'm1',
+    sender: 'Alice',
+    text: 'Hello',
+    timestamp: '2025-01-01T12:00:00.000Z',
+    reported: false,
+    file: null,
+    fileName: null,
+    replyTo: null,
+    ...overrides,
+  };
+}
+
+function seed(messages) {
+  localStorage.setItem(MESSAGES_STORAGE_KEY, JSON.stringify(messages));
+}
+
+function savedMessages() {
+  return JSON.parse(localStorage.getItem(MESSAGES_STORAGE_KEY));
+}
+
+function openMessageMenu(text) {
+  fireEvent.contextMenu(screen.getByText(text).closest('.message'));
+}
+
+function openEditDialog(text) {
+  openMessageMenu(text);
+  fireEvent.click(screen.getByRole('button', { name: 'Редактировать' }));
+  return screen.getByRole('dialog', { name: 'Редактировать сообщение' });
+}
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+test('edits an own message with its current text prefilled and persists the change', () => {
+  seed([message(), message({ id: 'm2', sender: 'Bob', text: 'Bob here' })]);
+  render(<ChatComponent currentUser="Alice" />);
+
+  const dialog = openEditDialog('Hello');
+  const field = within(dialog).getByLabelText('Новый текст сообщения');
+  expect(field).toHaveValue('Hello');
+
+  fireEvent.change(field, { target: { value: '  Updated text  ' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Ок' }));
+
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByText('Updated text')).toBeInTheDocument();
+  expect(savedMessages()[0].text).toBe('Updated text');
+});
+
+test('keeps the edit dialog open with an inline error when the new text is blank', () => {
+  seed([message()]);
+  render(<ChatComponent currentUser="Alice" />);
+
+  const dialog = openEditDialog('Hello');
+  const field = within(dialog).getByLabelText('Новый текст сообщения');
+  fireEvent.change(field, { target: { value: '   ' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Ок' }));
+
+  const stillOpen = screen.getByRole('dialog', { name: 'Редактировать сообщение' });
+  expect(within(stillOpen).getByRole('alert')).toHaveTextContent('Введите сообщение.');
+  expect(savedMessages()[0].text).toBe('Hello');
+
+  fireEvent.change(field, { target: { value: 'Fixed text' } });
+  fireEvent.click(within(stillOpen).getByRole('button', { name: 'Ок' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByText('Fixed text')).toBeInTheDocument();
+});
+
+test('keeps the edit dialog open and reports a storage failure', () => {
+  seed([message()]);
+  const setItemSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('QuotaExceededError');
+  });
+
+  render(<ChatComponent currentUser="Alice" />);
+  const dialog = openEditDialog('Hello');
+  fireEvent.change(within(dialog).getByLabelText('Новый текст сообщения'), {
+    target: { value: 'Updated' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Ок' }));
+
+  const stillOpen = screen.getByRole('dialog', { name: 'Редактировать сообщение' });
+  expect(within(stillOpen).getByRole('alert')).toHaveTextContent(
+    'Не удалось сохранить данные: локальное хранилище браузера недоступно или переполнено.',
+  );
+  setItemSpy.mockRestore();
+  expect(screen.queryByText('Updated')).not.toBeInTheDocument();
+  expect(screen.getByText('Hello')).toBeInTheDocument();
+});
+
+test('offers edit and delete only on own messages', () => {
+  seed([message({ id: 'm2', sender: 'Bob', text: 'Bob here' })]);
+  render(<ChatComponent currentUser="Alice" />);
+
+  openMessageMenu('Bob here');
+  expect(screen.getByRole('button', { name: 'Ответить' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Редактировать' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument();
+});
+
+test('deletes an own message from the history', () => {
+  seed([message(), message({ id: 'm2', text: 'Second message' })]);
+  render(<ChatComponent currentUser="Alice" />);
+
+  openMessageMenu('Hello');
+  fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+
+  expect(screen.queryByText('Hello')).not.toBeInTheDocument();
+  expect(screen.getByText('Second message')).toBeInTheDocument();
+  expect(savedMessages().map(item => item.id)).toEqual(['m2']);
+});
