@@ -50,11 +50,13 @@ function ChatComponent({ currentUser, onLogout }) {
     setFileSendingAllowed,
   } = useChatSettings();
   const [file, setFile] = useState(null);
-  const removeFile = () => {
-    setFile(null);
-  };
-
   const fileInputRef = useRef(null);
+  const clearFileSelection = () => {
+    setFile(null);
+    // Reset the native input as well: otherwise picking the same file again
+    // does not fire a change event and the attachment silently stays absent.
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
 
   const [weatherData, setWeatherData] = useState(null);
   const [loading, setLoading] = useState(Boolean(weatherKey));
@@ -153,6 +155,7 @@ function ChatComponent({ currentUser, onLogout }) {
     }
     setReplyingToId(null);
     setText('');
+    clearFileSelection();
   };
 
   const openEditModal = (message) => {
@@ -348,13 +351,20 @@ const handleKeyPress = (event) => {
                 {file && (
           <span className="attached-file">
             {file.name}
-            <button className="remove-file-btn" onClick={removeFile}>✖</button>
+                    <button
+                      type="button"
+                      className="remove-file-btn"
+                      onClick={clearFileSelection}
+                      aria-label="Убрать вложение"
+                    >
+                      ✖
+                    </button>
           </span>
         )}
                 <button className="uploadFileButton" onClick={() => fileInputRef.current.click()}>
     📎
                 </button>
-                <input type="file" style={{display: 'none'}} ref={fileInputRef} onChange={(e) => setFile(e.target.files[0])} />
+                    <input type="file" style={{display: 'none'}} ref={fileInputRef} onChange={(e) => setFile(e.target.files[0] || null)} />
                     <input
                         type="text"
                         value={text}

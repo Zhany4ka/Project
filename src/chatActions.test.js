@@ -228,6 +228,32 @@ test('stores a new attachment as a data URL that survives a reload', async () =>
   expect(screen.getByRole('link', { name: 'Скачать вложение: hello.txt' })).toHaveAttribute(
     'download', 'hello.txt',
   );
+  expect(document.querySelector('.attached-file')).toBeNull();
+  expect(input.value).toBe('');
+});
+
+test('removing an attachment clears the file picker and sends a text-only message', () => {
+  render(<ChatComponent currentUser="Alice" />);
+  const input = document.querySelector('input[type="file"]');
+  const file = new File(['hello'], 'note.txt', { type: 'text/plain' });
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  fireEvent.change(input);
+  expect(screen.getByText('note.txt')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Убрать вложение' }));
+
+  expect(document.querySelector('.attached-file')).toBeNull();
+  expect(input.value).toBe('');
+
+  fireEvent.change(screen.getByPlaceholderText('Введите сообщение...'), {
+    target: { value: 'No file now' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: '➤' }));
+
+  const [saved] = savedMessages();
+  expect(saved.text).toBe('No file now');
+  expect(saved.file).toBeNull();
+  expect(saved.fileName).toBeNull();
 });
 
 test('rejects an oversized attachment, keeps the draft and sends nothing', async () => {
