@@ -448,3 +448,64 @@ test('rejects an oversized attachment, keeps the draft and sends nothing', async
   expect(localStorage.getItem(MESSAGES_STORAGE_KEY)).toBeNull();
   expect(field).toHaveValue('Message with a huge file');
 });
+
+test('exports the history as a dated JSON download', async () => {
+  const originalCreate = URL.createObjectURL;
+  const originalRevoke = URL.revokeObjectURL;
+  const createObjectURL = jest.fn(() => 'blob:export-url');
+  const revokeObjectURL = jest.fn();
+  URL.createObjectURL = createObjectURL;
+  URL.revokeObjectURL = revokeObjectURL;
+  let clickedAnchor = null;
+  const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click() {
+    clickedAnchor = this;
+  });
+
+  try {
+    seed([message(), message({ id: 'm2', sender: 'Bob', text: 'Second', timestamp: '2025-01-01T12:00:01.000Z' })]);
+    const { unmount } = render(<ChatComponent currentUser="Alice" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Экспорт' }));
+
+    expect(clickedAnchor).not.toBeNull();
+    expect(clickedAnchor.download).toMatch(/^chat-history-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(clickedAnchor.getAttribute('href')).toBe('blob:export-url');
+    expect(screen.getByRole('status')).toHaveTextContent('История экспортирована в файл.');
+
+    const blob = createObjectURL.mock.calls[0][0];
+    expect(blob.type).toBe('application/json');
+    const text = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(blob);
+    });
+    const parsed = JSON.parse(text);
+    expect(parsed.messageCount).toBe(2);
+    expect(parsed.messages[0].text).toBe('Hello');
+    expect(parsed.messages[1].sender).toBe('Bob');
+
+    unmount();
+  } finally {
+    clickSpy.mockRestore();
+    if (originalCreate === undefined) delete URL.createObjectURL;
+    else URL.createObjectURL = originalCreate;
+    if (originalRevoke === undefined) delete URL.revokeObjectURL;
+    else URL.revokeObjectURL = originalRevoke;
+  }
+});
+
+test('disables export while the history is empty', () => {
+  render(<ChatComponent currentUser="Alice" />);
+  expect(screen.getByRole('button', { name: 'Экспорт' })).toBeDisabled();
+});
+
+test('explains when the browser cannot download files', () => {
+  seed([message()]);
+  render(<ChatComponent currentUser="Alice" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Экспорт' }));
+
+  expect(screen.getByRole('dialog', { name: 'Не удалось экспортировать' })).toHaveTextContent(
+    'Браузер не поддерживает скачивание файлов.',
+  );
+  expect(JSON.parse(localStorage.getItem(MESSAGES_STORAGE_KEY))).toHaveLength(1);
+});

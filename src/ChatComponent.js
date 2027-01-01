@@ -7,6 +7,8 @@ import { chatErrorMessage } from './messageRules';
 import { prepareAttachment } from './fileAttachments';
 import { copyText } from './clipboard';
 import { filterMessages } from './messageSearch';
+import { historyFileName, serializeHistory } from './exportHistory';
+import { downloadTextFile } from './download';
 import { useChatSettings } from './hooks/useChatSettings';
 import { useMessages } from './hooks/useMessages';
 import { useWeather } from './hooks/useWeather';
@@ -19,15 +21,15 @@ function ChatComponent({ currentUser, onLogout }) {
   const targetTimer = useRef(null);
   const messagesRef = useRef(null);
   const previousMessageCount = useRef(messages.length);
-  const copyTimer = useRef(null);
-  const [copyStatus, setCopyStatus] = useState('');
+  const statusTimer = useRef(null);
+  const [statusMessage, setStatusMessage] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const hasSearch = searchQuery.trim().length > 0;
   const visibleMessages = filterMessages(messages, searchQuery);
 
   useEffect(() => () => {
     clearTimeout(targetTimer.current);
-    clearTimeout(copyTimer.current);
+    clearTimeout(statusTimer.current);
   }, []);
   useEffect(() => {
     // Follow the conversation when it grows, but do not jump on the initial
@@ -130,17 +132,40 @@ function ChatComponent({ currentUser, onLogout }) {
     });
   };
 
+  const showStatus = (text) => {
+    if (statusTimer.current) clearTimeout(statusTimer.current);
+    setStatusMessage(text);
+    statusTimer.current = setTimeout(() => setStatusMessage(''), 2000);
+  };
+
   const handleCopy = async (message) => {
     const copied = await copyText(message.text);
-    if (copyTimer.current) clearTimeout(copyTimer.current);
     if (copied) {
-      setCopyStatus('Текст сообщения скопирован.');
-      copyTimer.current = setTimeout(() => setCopyStatus(''), 2000);
+      showStatus('Текст сообщения скопирован.');
     } else {
-      setCopyStatus('');
+      setStatusMessage('');
       openModal({
         title: 'Не удалось скопировать',
         body: 'Браузер не разрешил доступ к буферу обмена. Выделите текст сообщения и скопируйте его вручную.',
+      });
+    }
+  };
+
+  const handleExport = () => {
+    const exportedAt = new Date();
+    const downloaded = downloadTextFile(
+      historyFileName(exportedAt),
+      serializeHistory(messages, exportedAt),
+      'application/json',
+    );
+
+    if (downloaded) {
+      showStatus('История экспортирована в файл.');
+    } else {
+      setStatusMessage('');
+      openModal({
+        title: 'Не удалось экспортировать',
+        body: 'Браузер не поддерживает скачивание файлов. Попробуйте другой браузер.',
       });
     }
   };
@@ -206,6 +231,15 @@ const openCityModal = () => {
                         ✖
                     </button>
                 )}
+                <button
+                    type="button"
+                    className="export-button"
+                    onClick={handleExport}
+                    disabled={messages.length === 0}
+                    title="Скачать историю в формате JSON"
+                >
+                    Экспорт
+                </button>
             </div>
             {modal && (
         <Modal
@@ -224,8 +258,8 @@ const openCityModal = () => {
             {weatherEnabled && (
               <WeatherWidget weather={weatherData} loading={loading} onChooseCity={openCityModal} />
             )}
-            {copyStatus && (
-              <span className="visually-hidden" role="status">{copyStatus}</span>
+            {statusMessage && (
+              <span className="visually-hidden" role="status">{statusMessage}</span>
             )}
             {showDevTools && (
               <DevToolsPanel

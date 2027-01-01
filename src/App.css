@@ -71,6 +71,26 @@ body {
   background: #eef0f2;
 }
 
+.chat-toolbar .export-button {
+  padding: 6px 10px;
+  border: 1px solid #007bff;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #0056b3;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.chat-toolbar .export-button:hover:not(:disabled) {
+  background: #eef4fb;
+}
+
+.chat-toolbar .export-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 #messages {
   flex: 1;
   overflow-y: auto;
