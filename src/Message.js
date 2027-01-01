@@ -38,6 +38,7 @@ export function Message({
   const [contextMenuPosition, setContextMenuPosition] = useState({ x: 0, y: 0 });
   const isOwn = message.sender === sender;
   const menuId = `message-menu-${message.id}`;
+  const attachmentName = message.fileName || 'Вложение';
 
   useEffect(() => {
     if (isTargeted && messageRef.current) {
@@ -167,7 +168,17 @@ export function Message({
         </button>
       )}
       <span>{message.text}</span>
-      {message.file && <a href={message.file} target="_blank" rel="noreferrer" download={message.fileName}>📎</a>}
+      {message.file && (
+        <a
+          className="message-attachment"
+          href={message.file}
+          download={message.fileName || 'attachment'}
+          rel="noopener noreferrer"
+          aria-label={`Скачать вложение: ${attachmentName}`}
+        >
+          <span aria-hidden="true">📎</span> {attachmentName}
+        </a>
+      )}
       <time
         className="message-timestamp"
         dateTime={timestampDate ? timestampDate.toISOString() : undefined}

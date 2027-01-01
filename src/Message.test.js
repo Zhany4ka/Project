@@ -89,6 +89,35 @@ describe('rendering', () => {
     expect(foreign.querySelector('.message')).toHaveClass('incoming');
     expect(foreign.querySelector('.message')).not.toHaveClass('outgoing');
   });
+
+  test('renders an attachment as a download link without opening a new tab', () => {
+    const message = {
+      ...ownMessage,
+      file: 'data:text/plain;base64,aGVsbG8=',
+      fileName: 'hello.txt',
+    };
+    renderMessage(message);
+
+    const link = screen.getByRole('link', { name: 'Скачать вложение: hello.txt' });
+    expect(link).toHaveAttribute('href', message.file);
+    expect(link).toHaveAttribute('download', 'hello.txt');
+    expect(link).not.toHaveAttribute('target');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(link).toHaveTextContent('hello.txt');
+  });
+
+  test('uses a generic download name when the attachment has no file name', () => {
+    const message = { ...ownMessage, file: 'data:text/plain;base64,aGVsbG8=', fileName: null };
+    renderMessage(message);
+
+    const link = screen.getByRole('link', { name: 'Скачать вложение: Вложение' });
+    expect(link).toHaveAttribute('download', 'attachment');
+  });
+
+  test('renders no attachment link for a message without a file', () => {
+    renderMessage(ownMessage);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
 });
 
 describe('actions menu', () => {

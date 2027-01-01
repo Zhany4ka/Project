@@ -823,3 +823,9 @@ color: #B71C1C;
   background: #e3e6e8;
   color: #333;
 }
+
+.message a.message-attachment {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
