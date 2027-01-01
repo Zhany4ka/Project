@@ -1,4 +1,5 @@
 import { Message } from './Message';
+import { newMessageId, readMessages } from './chatHistory';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './App.css';
 
@@ -32,7 +33,11 @@ function ChatComponent({ currentUser, onLogout }) {
   // eslint-disable-next-line no-unused-vars
   const [authenticated, setAuthenticated] = useState(false);
 ;
-  const [messages, setMessages] = useState(JSON.parse(localStorage.getItem('all_messages')) || []);
+  const [messages, setMessages] = useState(readMessages);
+  const [targetId, setTargetId] = useState(null);
+  const targetTimer = useRef(null);
+
+  useEffect(() => () => clearTimeout(targetTimer.current), []);
   const [showDevTools, setShowDevTools] = useState(false);
   const [isSendingAllowed, setSendingAllowed] = useState(
     localStorage.getItem("isSendingAllowed") !== "false" 
@@ -104,25 +109,26 @@ function ChatComponent({ currentUser, onLogout }) {
   }, [requestWeather, weatherKey]);
 
   const handleSend = () => {
-      setMessages(messages.map(msg => ({ ...msg, isTargeted: false })));
       if ((isSendingAllowed || currentUser === "Admin") && sender.trim() && text.trim() && (isFileSendingAllowed || !file)) {
-          const newMessage = { sender: sender.trim(), 
+          const newMessage = {
+            id: newMessageId(),
+            sender: sender.trim(),
             text: text.trim() ,
             timestamp: new Date().toISOString(), 
             reported: false ,
             file: file ? URL.createObjectURL(file) : null,
             fileName: file ? file.name : null ,
-            replyTo: replyingToMessage  };
-          
-          
-          if (replyingToMessage) {
-            newMessage.replyTo = replyingToMessage;
-            setReplyingToMessage(null);
-        }
+            replyTo: replyingToMessage ? {
+              id: replyingToMessage.id,
+              sender: replyingToMessage.sender,
+              text: replyingToMessage.text,
+            } : null,
+          };
+          setReplyingToMessage(null);
           const updatedMessages = [...messages, newMessage];        
           // Сохранение всех сообщений в localStorage
           localStorage.setItem('all_messages', JSON.stringify(updatedMessages));
-          setMessages([...messages, newMessage]);
+          setMessages(updatedMessages);
           setText("");
       } else if (!isSendingAllowed && currentUser !== "Admin") {
         openModal({
@@ -138,8 +144,9 @@ function ChatComponent({ currentUser, onLogout }) {
   };
 
   const handleEdit = (index, newText) => {
-      const updatedMessages = [...messages];
-      updatedMessages[index].text = newText;
+      const updatedMessages = messages.map((message, i) => i === index
+        ? { ...message, text: newText }
+        : message);
       localStorage.setItem('all_messages', JSON.stringify(updatedMessages));
       setMessages(updatedMessages);
   };
@@ -170,24 +177,12 @@ function ChatComponent({ currentUser, onLogout }) {
   };
 
   function goToOriginalMessage(targetMessage) {
-    const targetIndex = messages.findIndex(msg => msg === targetMessage);
-    if (targetIndex !== -1) {
+    if (!messages.some(message => message.id === targetMessage.id)) return;
 
-        const updatedMessages = messages.map((msg, idx) => ({
-            ...msg,
-            isTargeted: idx === targetIndex
-        }));
-        setMessages(updatedMessages);
-
-
-        setTimeout(() => {
-            const messagesWithoutTarget = updatedMessages.map(message => 
-                message === targetMessage ? {...message, isTargeted: false} : message
-            );
-            setMessages(messagesWithoutTarget);
-        }, 3000);
-    }
-}
+    clearTimeout(targetTimer.current);
+    setTargetId(targetMessage.id);
+    targetTimer.current = setTimeout(() => setTargetId(null), 3000);
+  }
 const fetchWeatherByCity = (cityName) => {
   const city = cityName.trim();
   if (city) requestWeather({ q: city });
@@ -334,7 +329,8 @@ const handleKeyPress = (event) => {
                 <div id="messages">
                     {messages.map((message, index) => (
                         <Message
-                            key={index}
+                            key={message.id}
+                            isTargeted={message.id === targetId}
                             message={message}
                             onEdit={(newText) => handleEdit(index, newText)}
                             onDelete={() => handleDelete(index)}
