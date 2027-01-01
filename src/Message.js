@@ -43,7 +43,9 @@ export function Message({
 
   useEffect(() => {
     if (isTargeted && messageRef.current) {
-      messageRef.current.scrollIntoView({ behavior: 'smooth' });
+      const reducedMotion = typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      messageRef.current.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
     }
   }, [isTargeted]);
 

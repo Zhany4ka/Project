@@ -121,6 +121,36 @@ describe('rendering', () => {
   });
 });
 
+describe('reply navigation motion', () => {
+  const originalMatchMedia = window.matchMedia;
+  const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+
+  afterEach(() => {
+    if (originalMatchMedia === undefined) delete window.matchMedia;
+    else window.matchMedia = originalMatchMedia;
+    HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+  });
+
+  test('scrolls smoothly by default', () => {
+    delete window.matchMedia;
+    HTMLElement.prototype.scrollIntoView = jest.fn();
+
+    renderMessage(ownMessage, { isTargeted: true });
+
+    expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth' });
+  });
+
+  test('scrolls instantly when the user prefers reduced motion', () => {
+    window.matchMedia = jest.fn().mockReturnValue({ matches: true });
+    HTMLElement.prototype.scrollIntoView = jest.fn();
+
+    renderMessage(ownMessage, { isTargeted: true });
+
+    expect(window.matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
+    expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto' });
+  });
+});
+
 describe('actions menu', () => {
   test('opens a labelled menu from the actions button and focuses the first item', () => {
     renderMessage(ownMessage);
