@@ -34,8 +34,15 @@ export function useMessages() {
     const textCheck = validateMessageText(newText);
     if (!textCheck.valid) return { ok: false, error: textCheck.error };
 
-    const nextMessages = messages.map(message =>
-      (message.id === id ? { ...message, text: textCheck.text } : message));
+    const nextMessages = messages.map(message => {
+      if (message.id === id) return { ...message, text: textCheck.text };
+      // Replies store a snapshot of the original text; keep it in sync so an
+      // edited message does not show stale quotes under its replies.
+      if (message.replyTo && message.replyTo.id === id) {
+        return { ...message, replyTo: { ...message.replyTo, text: textCheck.text } };
+      }
+      return message;
+    });
     if (!replaceMessages(nextMessages)) {
       return { ok: false, error: 'storage-unavailable' };
     }

@@ -179,6 +179,45 @@ test('editMessage rejects text longer than the limit', () => {
   expect(storedMessages()).toEqual([existing]);
 });
 
+test('editMessage keeps the reply previews of the edited message in sync', () => {
+  seed([
+    existing,
+    {
+      ...existing,
+      id: 'm2',
+      sender: 'Bob',
+      text: 'Reply',
+      replyTo: { id: 'm1', sender: 'Alice', text: 'Hello' },
+    },
+    {
+      ...existing,
+      id: 'm3',
+      sender: 'Bob',
+      text: 'Reply to another message',
+      replyTo: { id: 'other', sender: 'Alice', text: 'Other text' },
+    },
+    {
+      ...existing,
+      id: 'm4',
+      sender: 'Bob',
+      text: 'Unresolved reply',
+      replyTo: { id: null, sender: 'Alice', text: 'Hello' },
+    },
+  ]);
+  const { result } = renderHook(() => useMessages());
+
+  act(() => {
+    result.current.editMessage('m1', 'Updated text');
+  });
+
+  const [, reply, otherReply, unresolvedReply] = result.current.messages;
+  expect(reply.replyTo).toEqual({ id: 'm1', sender: 'Alice', text: 'Updated text' });
+  expect(otherReply.replyTo.text).toBe('Other text');
+  expect(unresolvedReply.replyTo.text).toBe('Hello');
+  expect(storedMessages()[1].replyTo.text).toBe('Updated text');
+  expect(storedMessages()[2].replyTo.text).toBe('Other text');
+});
+
 test('editMessage keeps state when storage rejects the write', () => {
   seed([existing]);
   const { result } = renderHook(() => useMessages());
