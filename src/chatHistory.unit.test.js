@@ -1,5 +1,17 @@
 import { MESSAGES_STORAGE_KEY, readMessages, saveMessages } from './chatHistory';
 
+const DEFAULTS = {
+  timestamp: null,
+  reported: false,
+  file: null,
+  fileName: null,
+  replyTo: null,
+};
+
+function normalized(message) {
+  return { ...DEFAULTS, ...message };
+}
+
 beforeEach(() => {
   localStorage.clear();
 });
@@ -27,12 +39,12 @@ describe('saveMessages', () => {
   });
 });
 
-describe('readMessages', () => {
+describe('readMessages validation', () => {
   const valid = { id: 'abc', sender: 'Alice', text: 'Hello' };
 
-  it('reads a saved history', () => {
+  it('reads a saved history in a known shape', () => {
     localStorage.setItem(MESSAGES_STORAGE_KEY, JSON.stringify([valid]));
-    expect(readMessages()).toEqual([valid]);
+    expect(readMessages()).toEqual([normalized(valid)]);
   });
 
   it('returns an empty list for missing or unparseable data', () => {
@@ -48,19 +60,20 @@ describe('readMessages', () => {
     expect(readMessages()).toEqual([]);
   });
 
-  it('drops entries without a string sender and text', () => {
+  it('drops entries that are not objects with a string sender and text', () => {
     localStorage.setItem(
       MESSAGES_STORAGE_KEY,
       JSON.stringify([
         valid,
         null,
         'text',
+        ['array'],
         { sender: 'Alice' },
         { sender: 42, text: 'Hello' },
         { sender: 'Bob', text: null },
       ]),
     );
-    expect(readMessages()).toEqual([valid]);
+    expect(readMessages()).toEqual([normalized(valid)]);
   });
 
   it('keeps a legacy message without an id and gives it a stable fallback id', () => {
@@ -68,16 +81,27 @@ describe('readMessages', () => {
     localStorage.setItem(MESSAGES_STORAGE_KEY, JSON.stringify([legacy]));
 
     const first = readMessages();
-    expect(first).toEqual([{ ...legacy, id: 'legacy-0' }]);
+    expect(first).toEqual([normalized({ ...legacy, id: 'legacy-0' })]);
     expect(readMessages()).toEqual(first);
   });
 
-  it('removes the transient isTargeted flag', () => {
+  it('removes transient and unknown fields', () => {
     localStorage.setItem(
       MESSAGES_STORAGE_KEY,
-      JSON.stringify([{ ...valid, isTargeted: true }]),
+      JSON.stringify([{ ...valid, isTargeted: true, injected: '<b>x</b>' }]),
     );
-    expect(readMessages()).toEqual([valid]);
+    const [message] = readMessages();
+    expect(message).toEqual(normalized(valid));
+    expect(message).not.toHaveProperty('isTargeted');
+    expect(message).not.toHaveProperty('injected');
+  });
+
+  it('ignores a non-string timestamp', () => {
+    localStorage.setItem(
+      MESSAGES_STORAGE_KEY,
+      JSON.stringify([{ ...valid, timestamp: 12345 }]),
+    );
+    expect(readMessages()[0].timestamp).toBeNull();
   });
 
   it('recovers from a storage read failure', () => {
@@ -85,5 +109,143 @@ describe('readMessages', () => {
       getItem: () => { throw new Error('denied'); },
     };
     expect(readMessages(storage)).toEqual([]);
+  });
+});
+
+describe('readMessages ids', () => {
+  const base = { sender: 'Alice', text: 'Hello' };
+
+  it('trims ids and falls back when an id is empty or not a string', () => {
+    localStorage.setItem(
+      MESSAGES_STORAGE_KEY,
+      JSON.stringify([
+        { ...base, id: '  first  ' },
+        { ...base, id: '' },
+        { ...base, id: 42 },
+      ]),
+    );
+    expect(readMessages().map(message => message.id)).toEqual(['first', 'legacy-1', 'legacy-2']);
+  });
+
+  it('assigns unique ids when stored ids collide', () => {
+    localStorage.setItem(
+      MESSAGES_STORAGE_KEY,
+      JSON.stringify([
+        { ...base, id: 'same' },
+        { ...base, id: 'same' },
+        { ...base, id: 'legacy-1' },
+      ]),
+    );
+    const ids = readMessages().map(message => message.id);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids[0]).toBe('same');
+    expect(ids[1]).toBe('legacy-1');
+    expect(ids[2]).toBe('legacy-2');
+  });
+});
+
+describe('readMessages replies', () => {
+  const original = { id: 'orig', sender: 'Alice', text: 'First' };
+  const reply = { id: 'rep', sender: 'Bob', text: 'Reply', timestamp: '2025-01-01T12:00:01.000Z' };
+
+  it('keeps a well-formed reply snapshot', () => {
+    localStorage.setItem(
+      MESSAGES_STORAGE_KEY,
+      JSON.stringify([
+        original,
+        { ...reply, replyTo: { id: 'orig', sender: 'Alice', text: 'First', extra: 'x' } },
+      ]),
+    );
+    const [, storedReply] = readMessages();
+    expect(storedReply.replyTo).toEqual({ id: 'orig', sender: 'Alice', text: 'First' });
+  });
+
+  it.each(['Alice', 42, [], { sender: 'Alice' }, { sender: 1, text: 'First' }, { id: 'orig', text: 'First' }])(
+    'drops a malformed reply snapshot: %p',
+    replyTo => {
+      localStorage.setItem(
+        MESSAGES_STORAGE_KEY,
+        JSON.stringify([original, { ...reply, replyTo }]),
+      );
+      expect(readMessages()[1].replyTo).toBeNull();
+    },
+  );
+
+  it('resolves a legacy reply without an id by sender and timestamp', () => {
+    localStorage.setItem(
+      MESSAGES_STORAGE_KEY,
+      JSON.stringify([
+        { ...original, timestamp: '2025-01-01T12:00:00.000Z' },
+        {
+          ...reply,
+          replyTo: { sender: 'Alice', text: 'First', timestamp: '2025-01-01T12:00:00.000Z' },
+        },
+      ]),
+    );
+    const [storedOriginal, storedReply] = readMessages();
+    expect(storedReply.replyTo).toEqual({ id: storedOriginal.id, sender: 'Alice', text: 'First' });
+  });
+
+  it('stores a null id when the legacy original cannot be found', () => {
+    localStorage.setItem(
+      MESSAGES_STORAGE_KEY,
+      JSON.stringify([
+        { ...original, timestamp: '2025-01-01T12:00:00.000Z' },
+        { ...reply, replyTo: { sender: 'Alice', text: 'First', timestamp: '2020-01-01T00:00:00.000Z' } },
+      ]),
+    );
+    expect(readMessages()[1].replyTo.id).toBeNull();
+  });
+
+  it('does not resolve a legacy reply to itself', () => {
+    localStorage.setItem(
+      MESSAGES_STORAGE_KEY,
+      JSON.stringify([
+        {
+          sender: 'Bob',
+          text: 'Reply',
+          timestamp: '2025-01-01T12:00:01.000Z',
+          replyTo: { sender: 'Bob', text: 'Reply', timestamp: '2025-01-01T12:00:01.000Z' },
+        },
+      ]),
+    );
+    const [message] = readMessages();
+    expect(message.replyTo.id).toBeNull();
+  });
+});
+
+describe('readMessages attachments', () => {
+  const base = { id: 'file-1', sender: 'Alice', text: 'See attached' };
+
+  it.each(['data:text/plain;base64,aGVsbG8=', 'blob:https://example.test/id'])(
+    'keeps a safe attachment URL: %s',
+    file => {
+      localStorage.setItem(
+        MESSAGES_STORAGE_KEY,
+        JSON.stringify([{ ...base, file, fileName: 'hello.txt' }]),
+      );
+      const [message] = readMessages();
+      expect(message.file).toBe(file);
+      expect(message.fileName).toBe('hello.txt');
+    },
+  );
+
+  it.each(['javascript:alert(1)', 'http://example.test/file.txt', 'file:///etc/passwd', '   ', 42, {}])(
+    'drops an unsafe or malformed attachment URL: %p',
+    file => {
+      localStorage.setItem(
+        MESSAGES_STORAGE_KEY,
+        JSON.stringify([{ ...base, file, fileName: 'hello.txt' }]),
+      );
+      expect(readMessages()[0].file).toBeNull();
+    },
+  );
+
+  it('ignores a non-string or empty file name', () => {
+    localStorage.setItem(
+      MESSAGES_STORAGE_KEY,
+      JSON.stringify([{ ...base, file: 'data:text/plain;base64,aGVsbG8=', fileName: '' }]),
+    );
+    expect(readMessages()[0].fileName).toBeNull();
   });
 });

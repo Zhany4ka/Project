@@ -24,6 +24,40 @@ export function saveMessages(messages, storage = defaultStorage()) {
   }
 }
 
+function normalizeAttachmentUrl(file) {
+  if (typeof file !== 'string') return null;
+  const value = file.trim();
+  if (!value) return null;
+  // Attachments are data URLs; blob URLs are accepted for histories written
+  // by older versions. Anything else (javascript:, http:, ...) is discarded.
+  return /^(data|blob):/i.test(value) ? value : null;
+}
+
+function readReplySnapshot(replyTo) {
+  if (!replyTo || typeof replyTo !== 'object' || Array.isArray(replyTo)) return null;
+  if (typeof replyTo.sender !== 'string' || typeof replyTo.text !== 'string') return null;
+  return {
+    id: typeof replyTo.id === 'string' && replyTo.id ? replyTo.id : null,
+    sender: replyTo.sender,
+    text: replyTo.text,
+  };
+}
+
+function fallbackId(index, usedIds) {
+  let id = `legacy-${index}`;
+  let suffix = 0;
+  while (usedIds.has(id)) {
+    suffix += 1;
+    id = `legacy-${index}-${suffix}`;
+  }
+  return id;
+}
+
+/**
+ * Reads and normalises the stored history. Entries that are not objects with a
+ * string sender and text are dropped; every remaining message gets a unique
+ * id and a known shape, so the UI never renders data of an unexpected type.
+ */
 export function readMessages(storage = defaultStorage()) {
   let savedMessages;
   try {
@@ -33,19 +67,58 @@ export function readMessages(storage = defaultStorage()) {
   }
 
   if (!Array.isArray(savedMessages)) return [];
-  const messages = savedMessages
-    .filter(message => message && typeof message.sender === 'string' && typeof message.text === 'string')
-    .map((message, index) => {
-      const normalized = { ...message, id: message.id ?? 'legacy-' + index };
-      delete normalized.isTargeted;
-      return normalized;
+
+  const usedIds = new Set();
+  const messages = [];
+  const pendingReplies = [];
+
+  savedMessages.forEach((entry, index) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return;
+    if (typeof entry.sender !== 'string' || typeof entry.text !== 'string') return;
+
+    const candidateId = typeof entry.id === 'string' ? entry.id.trim() : '';
+    const id = candidateId && !usedIds.has(candidateId)
+      ? candidateId
+      : fallbackId(index, usedIds);
+    usedIds.add(id);
+
+    messages.push({
+      id,
+      sender: entry.sender,
+      text: entry.text,
+      timestamp: typeof entry.timestamp === 'string' ? entry.timestamp : null,
+      reported: entry.reported === true,
+      file: normalizeAttachmentUrl(entry.file),
+      fileName: typeof entry.fileName === 'string' && entry.fileName ? entry.fileName : null,
+      replyTo: null,
     });
 
-  return messages.map(message => {
-    if (!message.replyTo || message.replyTo.id) return message;
-
-    const { sender, timestamp, text } = message.replyTo;
-    const original = messages.find(candidate => candidate.sender === sender && candidate.timestamp === timestamp);
-    return { ...message, replyTo: { id: original?.id, sender, text } };
+    if (entry.replyTo !== undefined && entry.replyTo !== null) {
+      pendingReplies.push({ messageIndex: messages.length - 1, raw: entry.replyTo });
+    }
   });
+
+  // Older versions stored only a snapshot of the replied-to message. Resolve
+  // its id by sender and timestamp so the "go to original" action still works.
+  pendingReplies.forEach(({ messageIndex, raw }) => {
+    const snapshot = readReplySnapshot(raw);
+    if (!snapshot) return;
+
+    let id = snapshot.id;
+    if (!id) {
+      const rawTimestamp = typeof raw.timestamp === 'string' ? raw.timestamp : null;
+      const original = messages.find(candidate =>
+        candidate.id !== messages[messageIndex].id
+        && candidate.sender === raw.sender
+        && candidate.timestamp === rawTimestamp);
+      id = original ? original.id : null;
+    }
+
+    messages[messageIndex] = {
+      ...messages[messageIndex],
+      replyTo: { id, sender: snapshot.sender, text: snapshot.text },
+    };
+  });
+
+  return messages;
 }
