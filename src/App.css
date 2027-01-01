@@ -1,11 +1,8 @@
-/* Ваш стиль */
 body {
   margin: 0;
   font: 12px/18px 'Open Sans',"Lucida Grande","Lucida Sans Unicode",Arial,Helvetica,Verdana,sans-serif;
 }
-/* ... и так далее для всех других стилей, которые вы предоставили выше */
 
-/* Интегрированный стиль для чата */
 #chatContainer {
   display: flex;
   flex-direction: column;
@@ -144,27 +141,13 @@ body {
 
 #inputContainer {
   display: flex;
+  justify-content: space-between;
+  align-items: center;
   background-color: #ffffff;
   padding: 10px;
   border-top: 1px solid #e3e6e8;
 }
 
-#inputMessage {
-  flex: 1;
-  padding: 10px;
-  border-radius: 15px;
-  border: 1px solid #e3e6e8;
-}
-
-#sendButton {
-  background-color: #0088cc;
-  color: white;
-  border: none;
-  border-radius: 15px;
-  padding: 10px 20px;
-  margin-left: 10px;
-  cursor: pointer;
-}
 .message button {
   background: none;
   border: none;
@@ -182,55 +165,6 @@ body {
   font-weight: bold;
   color: #0088cc;
   margin-right: 5px;
-}
-.report {
-background: none;
-border: none;
-cursor: pointer;
-margin-left: 5px;
-color: #D32F2F;
-font-size: 16px;
-transition: color 0.3s ease;
-}
-
-.report:hover {
-color: #B71C1C;
-}
-.icon-button {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 5px;
-  font-size: 16px;
-  transition: color 0.3s ease;
-  margin: 0 5px;
-  color: #6c757d; /* Серый цвет по умолчанию для всех иконок */
-}
-
-.icon-button:hover {
-  color: #5a6268; /* Темно-серый цвет для hover состояния */
-}
-
-.icon-edit {
-  color: #007bff; /* Синий цвет для кнопки редактирования */
-}
-
-.icon-delete {
-  color: #dc3545; /* Красный цвет для кнопки удаления */
-}
-
-.icon-report {
-  color: #ffc107; /* Желтый цвет для кнопки жалобы */
-}
-/* ... ваши текущие стили ... */
-
-/* Стили для полей ввода и кнопки "Отправить" */
-#inputContainer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px;
-  border-top: 1px solid #e3e6e8;
 }
 
 #inputContainer input {
@@ -255,7 +189,6 @@ color: #B71C1C;
   background-color: #0056b3;
 }
 
-/* Стили для полей авторизации и регистрации */
 #authContainer {
   width: 300px;
   margin: 100px auto 0;  /* центрирование по вертикали и горизонтали */
@@ -408,7 +341,6 @@ color: #B71C1C;
 }
 
 .weather-temperature,
-.weather-description,
 .weather-humidity,
 .weather-wind,
 .weather-pressure {
@@ -421,7 +353,6 @@ color: #B71C1C;
 }
 
 .weather-temperature:hover,
-.weather-description:hover,
 .weather-humidity:hover,
 .weather-wind:hover,
 .weather-pressure:hover {
