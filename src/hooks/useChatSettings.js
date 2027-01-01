@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 export const SENDING_ALLOWED_KEY = 'isSendingAllowed';
 export const FILE_SENDING_ALLOWED_KEY = 'isFileSendingAllowed';
@@ -40,6 +40,21 @@ export function useChatSettings(storage) {
     readFlag(SENDING_ALLOWED_KEY, true, storage));
   const [isFileSendingAllowed, setFileSendingState] = useState(() =>
     readFlag(FILE_SENDING_ALLOWED_KEY, true, storage));
+
+  // Keep moderation switches in sync when an Admin changes them in another
+  // tab of the same browser.
+  useEffect(() => {
+    const handleStorage = (event) => {
+      const relevant = event.key === null
+        || event.key === SENDING_ALLOWED_KEY
+        || event.key === FILE_SENDING_ALLOWED_KEY;
+      if (!relevant) return;
+      setSendingState(readFlag(SENDING_ALLOWED_KEY, true, storage));
+      setFileSendingState(readFlag(FILE_SENDING_ALLOWED_KEY, true, storage));
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [storage]);
 
   const setSendingAllowed = useCallback((allowed) => {
     const next = Boolean(allowed);

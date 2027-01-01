@@ -111,3 +111,54 @@ describe('useChatSettings', () => {
     expect(localStorage.getItem(SENDING_ALLOWED_KEY)).toBe('true');
   });
 });
+
+describe('cross-tab synchronisation', () => {
+  function emitStorage(key) {
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key }));
+    });
+  }
+
+  it('applies a switch changed by another tab', () => {
+    const { result } = renderHook(() => useChatSettings());
+    expect(result.current.isSendingAllowed).toBe(true);
+    expect(result.current.isFileSendingAllowed).toBe(true);
+
+    localStorage.setItem(SENDING_ALLOWED_KEY, 'false');
+    emitStorage(SENDING_ALLOWED_KEY);
+    expect(result.current.isSendingAllowed).toBe(false);
+    expect(result.current.isFileSendingAllowed).toBe(true);
+
+    localStorage.setItem(FILE_SENDING_ALLOWED_KEY, 'false');
+    emitStorage(FILE_SENDING_ALLOWED_KEY);
+    expect(result.current.isFileSendingAllowed).toBe(false);
+  });
+
+  it('ignores storage events for unrelated keys', () => {
+    const { result } = renderHook(() => useChatSettings());
+    localStorage.setItem(SENDING_ALLOWED_KEY, 'false');
+
+    emitStorage('someOtherKey');
+
+    expect(result.current.isSendingAllowed).toBe(true);
+  });
+
+  it('restores defaults when another tab clears storage', () => {
+    localStorage.setItem(SENDING_ALLOWED_KEY, 'false');
+    const { result } = renderHook(() => useChatSettings());
+    expect(result.current.isSendingAllowed).toBe(false);
+
+    localStorage.clear();
+    emitStorage(null);
+    expect(result.current.isSendingAllowed).toBe(true);
+    expect(result.current.isFileSendingAllowed).toBe(true);
+  });
+
+  it('removes its listener on unmount', () => {
+    const removeSpy = jest.spyOn(window, 'removeEventListener');
+    const { unmount } = renderHook(() => useChatSettings());
+    unmount();
+    expect(removeSpy).toHaveBeenCalledWith('storage', expect.any(Function));
+    removeSpy.mockRestore();
+  });
+});
