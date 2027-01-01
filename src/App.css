@@ -777,3 +777,21 @@ color: #B71C1C;
 .modal-footer button.danger:hover {
   background-color: #a61b1b;
 }
+
+.message .message-actions-button {
+  margin-left: 6px;
+  padding: 2px 6px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: #6c757d;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.message .message-actions-button:hover,
+.message .message-actions-button[aria-expanded='true'] {
+  background: #e3e6e8;
+  color: #333;
+}

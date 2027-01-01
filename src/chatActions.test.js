@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+﻿import { fireEvent, render, screen, within } from '@testing-library/react';
 import ChatComponent from './ChatComponent';
 import { MESSAGES_STORAGE_KEY } from './chatHistory';
 
@@ -30,7 +30,7 @@ function openMessageMenu(text) {
 
 function openEditDialog(text) {
   openMessageMenu(text);
-  fireEvent.click(screen.getByRole('button', { name: 'Редактировать' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Редактировать' }));
   return screen.getByRole('dialog', { name: 'Редактировать сообщение' });
 }
 
@@ -104,9 +104,9 @@ test('offers edit and delete only on own messages', () => {
   render(<ChatComponent currentUser="Alice" />);
 
   openMessageMenu('Bob here');
-  expect(screen.getByRole('button', { name: 'Ответить' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Редактировать' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument();
+  expect(screen.getByRole('menuitem', { name: 'Ответить' })).toBeInTheDocument();
+  expect(screen.queryByRole('menuitem', { name: 'Редактировать' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('menuitem', { name: 'Удалить' })).not.toBeInTheDocument();
 });
 
 test('asks for confirmation before deleting an own message', () => {
@@ -114,7 +114,7 @@ test('asks for confirmation before deleting an own message', () => {
   render(<ChatComponent currentUser="Alice" />);
 
   openMessageMenu('Hello');
-  fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
 
   const dialog = screen.getByRole('dialog', { name: 'Удалить сообщение?' });
   expect(screen.getByText('Hello')).toBeInTheDocument();
@@ -125,7 +125,7 @@ test('asks for confirmation before deleting an own message', () => {
   expect(savedMessages()).toHaveLength(2);
 
   openMessageMenu('Hello');
-  fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
   const confirmation = screen.getByRole('dialog', { name: 'Удалить сообщение?' });
   expect(within(confirmation).getByRole('button', { name: 'Удалить' })).toHaveClass('danger');
   fireEvent.click(within(confirmation).getByRole('button', { name: 'Удалить' }));
@@ -144,7 +144,7 @@ test('keeps the delete dialog open when the history cannot be written', () => {
 
   render(<ChatComponent currentUser="Alice" />);
   openMessageMenu('Hello');
-  fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
   const dialog = screen.getByRole('dialog', { name: 'Удалить сообщение?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
 
@@ -161,7 +161,7 @@ test('keeps the reply banner and snapshot in sync when the original is edited', 
   render(<ChatComponent currentUser="Alice" />);
 
   openMessageMenu('Hello');
-  fireEvent.click(screen.getByRole('button', { name: 'Ответить' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Ответить' }));
   expect(screen.getByText('Отвечаете на: Hello')).toBeInTheDocument();
 
   const dialog = openEditDialog('Hello');
@@ -187,11 +187,11 @@ test('drops the reply target when the original message is deleted', () => {
   render(<ChatComponent currentUser="Alice" />);
 
   openMessageMenu('Hello');
-  fireEvent.click(screen.getByRole('button', { name: 'Ответить' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Ответить' }));
   expect(screen.getByText('Отвечаете на: Hello')).toBeInTheDocument();
 
   openMessageMenu('Hello');
-  fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
   const dialog = screen.getByRole('dialog', { name: 'Удалить сообщение?' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
   expect(screen.queryByText(/Отвечаете на:/)).not.toBeInTheDocument();

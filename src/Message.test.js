@@ -1,4 +1,5 @@
-﻿import { render } from '@testing-library/react';
+import React from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { Message } from './Message';
 
 const handlers = {
@@ -8,44 +9,181 @@ const handlers = {
   goToOriginalMessage: jest.fn(),
 };
 
+const ownMessage = {
+  id: 'm1', sender: 'Alice', text: 'Hello', timestamp: null,
+  reported: false, file: null, fileName: null, replyTo: null,
+};
+const foreignMessage = {
+  id: 'm2', sender: 'Bob', text: 'Hi Alice', timestamp: null,
+  reported: false, file: null, fileName: null, replyTo: null,
+};
+
 function renderMessage(message, props = {}) {
   return render(<Message message={message} sender="Alice" {...handlers} {...props} />);
+}
+
+function openOwnMenu() {
+  fireEvent.click(screen.getByRole('button', { name: 'Действия с сообщением от Alice' }));
+  return screen.getByRole('menu', { name: 'Действия с сообщением' });
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
 });
 
-test('renders the timestamp as a semantic time element', () => {
-  const date = new Date(2025, 0, 2, 3, 4, 5);
-  const message = { id: 'm1', sender: 'Alice', text: 'Hello', timestamp: date.toISOString() };
-  const { container } = renderMessage(message);
+describe('rendering', () => {
+  test('renders the timestamp as a semantic time element', () => {
+    const date = new Date(2025, 0, 2, 3, 4, 5);
+    const message = { ...ownMessage, timestamp: date.toISOString() };
+    const { container } = renderMessage(message);
 
-  const time = container.querySelector('time.message-timestamp');
-  expect(time).not.toBeNull();
-  expect(time).toHaveAttribute('dateTime', date.toISOString());
-  expect(time).toHaveTextContent('03:04:05');
-  expect(time.getAttribute('title')).toBeTruthy();
-  expect(time.getAttribute('title')).not.toMatch(/Invalid Date|NaN/);
+    const time = container.querySelector('time.message-timestamp');
+    expect(time).not.toBeNull();
+    expect(time).toHaveAttribute('dateTime', date.toISOString());
+    expect(time).toHaveTextContent('03:04:05');
+    expect(time.getAttribute('title')).toBeTruthy();
+    expect(time.getAttribute('title')).not.toMatch(/Invalid Date|NaN/);
+  });
+
+  test('renders an em dash without machine-readable time for a legacy message', () => {
+    const { container } = renderMessage(ownMessage);
+
+    const time = container.querySelector('time.message-timestamp');
+    expect(time).toHaveTextContent('—');
+    expect(time).not.toHaveAttribute('dateTime');
+    expect(time).not.toHaveAttribute('title');
+  });
+
+  test('renders the sender and message text as plain text', () => {
+    const message = {
+      ...ownMessage, text: '<img src=x onerror=alert(1)>',
+    };
+    const { container } = renderMessage(message);
+
+    expect(container.querySelector('.sender')).toHaveTextContent('Alice:');
+    expect(container.querySelector('.message')).toHaveTextContent('<img src=x onerror=alert(1)>');
+    expect(container.querySelector('.message img')).toBeNull();
+  });
 });
 
-test('renders an em dash without machine-readable time for a legacy message', () => {
-  const message = { id: 'm1', sender: 'Alice', text: 'Hello', timestamp: null };
-  const { container } = renderMessage(message);
+describe('actions menu', () => {
+  test('opens a labelled menu from the actions button and focuses the first item', () => {
+    renderMessage(ownMessage);
+    const trigger = screen.getByRole('button', { name: 'Действия с сообщением от Alice' });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
-  const time = container.querySelector('time.message-timestamp');
-  expect(time).toHaveTextContent('—');
-  expect(time).not.toHaveAttribute('dateTime');
-  expect(time).not.toHaveAttribute('title');
-});
+    fireEvent.click(trigger);
 
-test('renders the sender and message text as plain text', () => {
-  const message = {
-    id: 'm1', sender: 'Alice', text: '<img src=x onerror=alert(1)>', timestamp: null,
-  };
-  const { container } = renderMessage(message);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const menu = screen.getByRole('menu', { name: 'Действия с сообщением' });
+    expect(within(menu).getAllByRole('menuitem').map(item => item.textContent)).toEqual([
+      'Редактировать',
+      'Удалить',
+      'Ответить',
+    ]);
+    expect(within(menu).getByRole('menuitem', { name: 'Редактировать' })).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-controls', menu.id);
 
-  expect(container.querySelector('.sender')).toHaveTextContent('Alice:');
-  expect(container.querySelector('.message')).toHaveTextContent('<img src=x onerror=alert(1)>');
-  expect(container.querySelector('.message img')).toBeNull();
+    fireEvent.click(trigger);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('menu actions call their handlers with the message and close the menu', () => {
+    renderMessage(ownMessage);
+
+    openOwnMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Редактировать' }));
+    expect(handlers.onRequestEdit).toHaveBeenCalledWith(ownMessage);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    openOwnMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
+    expect(handlers.onRequestDelete).toHaveBeenCalledWith(ownMessage);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    openOwnMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Ответить' }));
+    expect(handlers.setReplyingToMessage).toHaveBeenCalledWith(ownMessage);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  test('a foreign message only offers the reply action', () => {
+    renderMessage(foreignMessage);
+    fireEvent.click(screen.getByRole('button', { name: 'Действия с сообщением от Bob' }));
+
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Ответить']);
+  });
+
+  test('right-click opens the menu and Escape returns focus to the trigger', () => {
+    renderMessage(ownMessage);
+    fireEvent.contextMenu(document.querySelector('.message'), { clientX: 25, clientY: 35 });
+    const menu = screen.getByRole('menu');
+
+    fireEvent.keyDown(menu, { key: 'Escape' });
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Действия с сообщением от Alice' })).toHaveFocus();
+  });
+
+  test('arrow keys cycle through menu items and Tab closes the menu', () => {
+    renderMessage(ownMessage);
+    openOwnMenu();
+    const menu = screen.getByRole('menu');
+    const items = within(menu).getAllByRole('menuitem');
+    expect(items[0]).toHaveFocus();
+
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(items[1]).toHaveFocus();
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(items[2]).toHaveFocus();
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(items[0]).toHaveFocus();
+    fireEvent.keyDown(menu, { key: 'ArrowUp' });
+    expect(items[2]).toHaveFocus();
+    fireEvent.keyDown(menu, { key: 'Home' });
+    expect(items[0]).toHaveFocus();
+    fireEvent.keyDown(menu, { key: 'End' });
+    expect(items[2]).toHaveFocus();
+
+    fireEvent.keyDown(menu, { key: 'Tab' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  test('closes the menu on an outside click', () => {
+    renderMessage(ownMessage);
+    openOwnMenu();
+    fireEvent.click(document.body);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  test('Escape on the trigger closes its open menu', () => {
+    renderMessage(ownMessage);
+    const trigger = screen.getByRole('button', { name: 'Действия с сообщением от Alice' });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+
+    fireEvent.keyDown(trigger, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  test('closes its menu when another message is right-clicked', () => {
+    render(
+      <div>
+        <Message message={ownMessage} sender="Alice" {...handlers} />
+        <Message message={foreignMessage} sender="Alice" {...handlers} />
+      </div>,
+    );
+    const messages = document.querySelectorAll('.message');
+
+    fireEvent.contextMenu(messages[0]);
+    expect(document.querySelectorAll('.contextMenu')).toHaveLength(1);
+
+    fireEvent.contextMenu(messages[1]);
+    expect(document.querySelectorAll('.contextMenu')).toHaveLength(1);
+    expect(messages[0].querySelector('.contextMenu')).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Ответить' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Редактировать' })).not.toBeInTheDocument();
+  });
 });
