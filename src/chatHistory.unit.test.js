@@ -1,4 +1,10 @@
-import { MESSAGES_STORAGE_KEY, createMessage, readMessages, saveMessages } from './chatHistory';
+import {
+  MESSAGES_STORAGE_KEY,
+  createMessage,
+  newMessageId,
+  readMessages,
+  saveMessages,
+} from './chatHistory';
 
 const DEFAULTS = {
   timestamp: null,
@@ -96,6 +102,37 @@ describe('createMessage', () => {
     const message = createMessage({ sender: 'Bob', text: 'Hi', timestamp: 12345 });
     expect(Date.parse(message.timestamp)).toBeGreaterThanOrEqual(before - 1000);
     expect(Date.parse(message.timestamp)).toBeLessThanOrEqual(Date.now() + 1000);
+  });
+});
+
+describe('newMessageId', () => {
+  it('builds a 128-bit hex id from crypto.getRandomValues', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+    Object.defineProperty(globalThis, 'crypto', {
+      configurable: true,
+      value: { getRandomValues: words => words.fill(37) },
+    });
+    try {
+      expect(newMessageId()).toBe('00000025000000250000002500000025');
+    } finally {
+      if (descriptor) Object.defineProperty(globalThis, 'crypto', descriptor);
+      else delete globalThis.crypto;
+    }
+  });
+
+  it('falls back to a timestamp-based id when getRandomValues is unavailable', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+    Object.defineProperty(globalThis, 'crypto', { configurable: true, value: undefined });
+    try {
+      const first = newMessageId();
+      const second = newMessageId();
+      expect(first).toMatch(/^m-[0-9a-f]+-[0-9a-f]{8}$/);
+      expect(second).toMatch(/^m-[0-9a-f]+-[0-9a-f]{8}$/);
+      expect(first).not.toBe(second);
+    } finally {
+      if (descriptor) Object.defineProperty(globalThis, 'crypto', descriptor);
+      else delete globalThis.crypto;
+    }
   });
 });
 

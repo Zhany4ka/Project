@@ -1,8 +1,15 @@
 export const MESSAGES_STORAGE_KEY = 'all_messages';
 
 export function newMessageId() {
-  const words = window.crypto.getRandomValues(new Uint32Array(4));
-  return Array.from(words, word => word.toString(16).padStart(8, '0')).join('');
+  const cryptoApi = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined;
+  if (cryptoApi && typeof cryptoApi.getRandomValues === 'function') {
+    const words = cryptoApi.getRandomValues(new Uint32Array(4));
+    return Array.from(words, word => word.toString(16).padStart(8, '0')).join('');
+  }
+  // Very old browsers without crypto.getRandomValues: ids only have to be
+  // unique within this local history, they are not security tokens.
+  const random = Math.random().toString(16).slice(2, 10).padEnd(8, '0');
+  return `m-${Date.now().toString(16)}-${random}`;
 }
 
 function defaultStorage() {
