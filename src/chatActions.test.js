@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+﻿import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ChatComponent from './ChatComponent';
 import { MESSAGES_STORAGE_KEY } from './chatHistory';
 import { MAX_ATTACHMENT_BYTES } from './messageRules';
@@ -176,7 +176,7 @@ test('keeps the reply banner and snapshot in sync when the original is edited', 
   fireEvent.change(screen.getByPlaceholderText('Введите сообщение...'), {
     target: { value: 'My reply' },
   });
-  fireEvent.click(screen.getByRole('button', { name: '➤' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
 
   const reply = savedMessages().find(item => item.text === 'My reply');
   expect(reply.replyTo).toEqual({ id: 'm1', sender: 'Alice', text: 'Updated original' });
@@ -200,7 +200,7 @@ test('drops the reply target when the original message is deleted', () => {
   fireEvent.change(screen.getByPlaceholderText('Введите сообщение...'), {
     target: { value: 'Message without target' },
   });
-  fireEvent.click(screen.getByRole('button', { name: '➤' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
 
   const saved = savedMessages().find(item => item.text === 'Message without target');
   expect(saved.replyTo).toBeNull();
@@ -217,7 +217,7 @@ test('stores a new attachment as a data URL that survives a reload', async () =>
   fireEvent.change(screen.getByPlaceholderText('Введите сообщение...'), {
     target: { value: 'Message with file' },
   });
-  fireEvent.click(screen.getByRole('button', { name: '➤' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
 
   await waitFor(() => expect(savedMessages()).not.toBeNull());
   const [saved] = savedMessages();
@@ -248,7 +248,7 @@ test('removing an attachment clears the file picker and sends a text-only messag
   fireEvent.change(screen.getByPlaceholderText('Введите сообщение...'), {
     target: { value: 'No file now' },
   });
-  fireEvent.click(screen.getByRole('button', { name: '➤' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
 
   const [saved] = savedMessages();
   expect(saved.text).toBe('No file now');
@@ -268,7 +268,7 @@ test('rejects an oversized attachment, keeps the draft and sends nothing', async
 
   const field = screen.getByPlaceholderText('Введите сообщение...');
   fireEvent.change(field, { target: { value: 'Message with a huge file' } });
-  fireEvent.click(screen.getByRole('button', { name: '➤' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
 
   expect(await screen.findByText(
     'Файл слишком большой: максимальный размер — 128 КБ.',

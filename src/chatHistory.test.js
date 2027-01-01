@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import ChatComponent from './ChatComponent';
 import { MESSAGES_STORAGE_KEY } from './chatHistory';
 
@@ -34,13 +34,15 @@ test('finds the original message after reload and keeps new messages when the hi
 
     const input = screen.getByPlaceholderText('Введите сообщение...');
     fireEvent.change(input, { target: { value: 'New message' } });
-    fireEvent.click(screen.getByRole('button', { name: '➤' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
 
-    act(() => {
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
       jest.advanceTimersByTime(3000);
     });
     expect(document.querySelector('.flashing-message')).toBeNull();
-    expect(screen.getByText('New message')).toBeInTheDocument();
+    expect(within(document.getElementById('messages')).getByText('New message')).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem('all_messages'))).toHaveLength(3);
   } finally {
     jest.useRealTimers();
@@ -50,7 +52,7 @@ test('finds the original message after reload and keeps new messages when the hi
   }
 });
 
-test('keeps the draft and shows an error when the history cannot be saved', () => {
+test('keeps the draft and shows an error when the history cannot be saved', async () => {
   const originalSetItem = Storage.prototype.setItem;
   const setItemSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
     if (key === MESSAGES_STORAGE_KEY) throw new Error('QuotaExceededError');
@@ -61,14 +63,18 @@ test('keeps the draft and shows an error when the history cannot be saved', () =
     render(<ChatComponent currentUser="Example" />);
     const input = screen.getByPlaceholderText('Введите сообщение...');
     fireEvent.change(input, { target: { value: 'New message' } });
-    fireEvent.click(screen.getByRole('button', { name: '➤' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
 
     expect(screen.getByText(
       'Не удалось сохранить данные: локальное хранилище браузера недоступно или переполнено.',
     )).toBeInTheDocument();
     expect(input).toHaveValue('New message');
     expect(localStorage.getItem(MESSAGES_STORAGE_KEY)).toBeNull();
-    expect(screen.queryByText('New message')).not.toBeInTheDocument();
+    expect(within(document.getElementById('messages')).queryByText('New message')).not.toBeInTheDocument();
   } finally {
     setItemSpy.mockRestore();
   }

@@ -1,5 +1,6 @@
 import { Message } from './Message';
 import Modal from './components/Modal';
+import MessageComposer from './components/MessageComposer';
 import { chatErrorMessage } from './messageRules';
 import { prepareAttachment } from './fileAttachments';
 import { useChatSettings } from './hooks/useChatSettings';
@@ -49,15 +50,6 @@ function ChatComponent({ currentUser, onLogout }) {
     setSendingAllowed,
     setFileSendingAllowed,
   } = useChatSettings();
-  const [file, setFile] = useState(null);
-  const fileInputRef = useRef(null);
-  const clearFileSelection = () => {
-    setFile(null);
-    // Reset the native input as well: otherwise picking the same file again
-    // does not fire a change event and the attachment silently stays absent.
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
   const [weatherData, setWeatherData] = useState(null);
   const [loading, setLoading] = useState(Boolean(weatherKey));
   const weatherRequest = useRef(null);
@@ -113,21 +105,21 @@ function ChatComponent({ currentUser, onLogout }) {
     };
   }, [requestWeather, weatherKey]);
 
-  const handleSend = async () => {
+  const handleSend = async ({ text, file }) => {
     const canSend = isSendingAllowed || currentUser === 'Admin';
     const fileAllowed = isFileSendingAllowed || !file;
 
     if (!canSend) {
       openModal({ title: 'Ошибка', body: chatErrorMessage('sending-disabled') });
-      return;
+      return { ok: false };
     }
-    if (!text.trim()) {
+    if (typeof text !== 'string' || !text.trim()) {
       openModal({ title: 'Ошибка', body: chatErrorMessage('message-required') });
-      return;
+      return { ok: false };
     }
     if (!fileAllowed) {
       openModal({ title: 'Ошибка', body: chatErrorMessage('attachment-disabled') });
-      return;
+      return { ok: false };
     }
 
     let attachment = { file: null, fileName: null };
@@ -135,7 +127,7 @@ function ChatComponent({ currentUser, onLogout }) {
       const prepared = await prepareAttachment(file);
       if (!prepared.ok) {
         openModal({ title: 'Ошибка', body: chatErrorMessage(prepared.error) });
-        return;
+        return { ok: false };
       }
       attachment = { file: prepared.file, fileName: prepared.fileName };
     }
@@ -151,11 +143,10 @@ function ChatComponent({ currentUser, onLogout }) {
     });
     if (!result.ok) {
       openModal({ title: 'Ошибка', body: chatErrorMessage(result.error) });
-      return;
+      return { ok: false };
     }
     setReplyingToId(null);
-    setText('');
-    clearFileSelection();
+    return { ok: true };
   };
 
   const openEditModal = (message) => {
@@ -215,13 +206,6 @@ const openCityModal = () => {
         return undefined;
       }
   });
-};
-//Убирает необходимость нажимать на кнопку для отправки сообщений (Достаточно нажать Enter)
-const handleKeyPress = (event) => {
-  if (event.key === 'Enter' && !event.shiftKey) {
-      handleSend();
-      event.preventDefault(); 
-  }
 };
   return (
         <div id="chatContainer">
@@ -347,33 +331,7 @@ const handleKeyPress = (event) => {
                 </div>
             )
         }
-                <div id="inputContainer">
-                {file && (
-          <span className="attached-file">
-            {file.name}
-                    <button
-                      type="button"
-                      className="remove-file-btn"
-                      onClick={clearFileSelection}
-                      aria-label="Убрать вложение"
-                    >
-                      ✖
-                    </button>
-          </span>
-        )}
-                <button className="uploadFileButton" onClick={() => fileInputRef.current.click()}>
-    📎
-                </button>
-                    <input type="file" style={{display: 'none'}} ref={fileInputRef} onChange={(e) => setFile(e.target.files[0] || null)} />
-                    <input
-                        type="text"
-                        value={text}
-                        onChange={(e) => setText(e.target.value)}
-                        onKeyPress={handleKeyPress}
-                        placeholder="Введите сообщение..."
-                    />
-                    <button onClick={handleSend}>➤</button>
-                </div>
+                <MessageComposer onSend={handleSend} canAttach={isFileSendingAllowed} />
                 {currentUser === "Admin" && (
                 <button className="devToolsButton" onClick={toggleDevTools}>D</button>
             )}

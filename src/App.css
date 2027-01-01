@@ -829,3 +829,26 @@ color: #B71C1C;
   box-sizing: border-box;
   overflow-wrap: anywhere;
 }
+
+#inputContainer textarea.message-input {
+  padding: 10px;
+  border: 1px solid #e3e6e8;
+  border-radius: 4px;
+  flex: 1;
+  margin-right: 10px;
+  font: inherit;
+  line-height: 1.4;
+  resize: vertical;
+  min-height: 20px;
+  max-height: 160px;
+}
+
+#inputContainer button.send-button:disabled {
+  background-color: #9bbfe0;
+  cursor: not-allowed;
+}
+
+#inputContainer button.uploadFileButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
