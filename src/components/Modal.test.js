@@ -155,3 +155,32 @@ test('focuses the dialog itself when there is no input', () => {
   renderModal({ input: false });
   expect(screen.getByRole('dialog')).toHaveFocus();
 });
+
+test('wraps keyboard focus from the last control to the first and back', () => {
+  renderModal({ input: true });
+
+  const close = screen.getByRole('button', { name: 'Закрыть окно' });
+  const cancel = screen.getByRole('button', { name: 'Отмена' });
+
+  cancel.focus();
+  fireEvent.keyDown(document, { key: 'Tab' });
+  expect(close).toHaveFocus();
+
+  close.focus();
+  fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+  expect(cancel).toHaveFocus();
+});
+
+test('moves focus back into the dialog when Tab is pressed outside of it', () => {
+  renderModal({ input: true });
+
+  const outside = document.createElement('button');
+  document.body.appendChild(outside);
+  outside.focus();
+  try {
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(screen.getByRole('button', { name: 'Закрыть окно' })).toHaveFocus();
+  } finally {
+    outside.remove();
+  }
+});
