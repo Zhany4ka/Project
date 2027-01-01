@@ -1,8 +1,9 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { formatTimestamp } from './formatTimestamp';
+import { formatFullTimestamp, formatTimestamp, parseTimestamp } from './formatTimestamp';
 
 export function Message({ message, isTargeted = Boolean(message.isTargeted), onEdit, onDelete, sender, setReplyingToMessage, openModal, goToOriginalMessage }) {
   const messageRef = useRef(null);
+  const timestampDate = parseTimestamp(message.timestamp);
   useEffect(() => {
     if (isTargeted) {
       messageRef.current.scrollIntoView({ behavior: 'smooth' });
@@ -33,7 +34,13 @@ export function Message({ message, isTargeted = Boolean(message.isTargeted), onE
       )}
       <span>{message.text}</span>
       {message.file && <a href={message.file} target="_blank" rel="noreferrer" download={message.fileName}>📎</a>}
-      <span className="message-timestamp">{formatTimestamp(message.timestamp)}</span>     
+      <time
+        className="message-timestamp"
+        dateTime={timestampDate ? timestampDate.toISOString() : undefined}
+        title={timestampDate ? formatFullTimestamp(timestampDate) : undefined}
+      >
+        {formatTimestamp(message.timestamp)}
+      </time>
       {showContextMenu && (
         <div
           className="contextMenu"
