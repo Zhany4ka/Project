@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import ChatComponent from './ChatComponent';
+import { MESSAGES_STORAGE_KEY } from './chatHistory';
 
 const original = { sender: 'Example', text: 'First line', timestamp: '2025-01-01T12:00:00.000Z' };
 const reply = { sender: 'Example', text: 'Reply', timestamp: '2025-01-01T12:00:01.000Z', replyTo: original };
@@ -46,5 +47,29 @@ test('finds the original message after reload and keeps new messages when the hi
     HTMLElement.prototype.scrollIntoView = oldScrollIntoView;
     if (originalCrypto) Object.defineProperty(window, 'crypto', originalCrypto);
     else delete window.crypto;
+  }
+});
+
+test('keeps the draft and shows an error when the history cannot be saved', () => {
+  const originalSetItem = Storage.prototype.setItem;
+  const setItemSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function setItem(key, value) {
+    if (key === MESSAGES_STORAGE_KEY) throw new Error('QuotaExceededError');
+    return originalSetItem.call(this, key, value);
+  });
+
+  try {
+    render(<ChatComponent currentUser="Example" />);
+    const input = screen.getByPlaceholderText('Введите сообщение...');
+    fireEvent.change(input, { target: { value: 'New message' } });
+    fireEvent.click(screen.getByRole('button', { name: '➤' }));
+
+    expect(screen.getByText(
+      'Не удалось сохранить данные: локальное хранилище браузера недоступно или переполнено.',
+    )).toBeInTheDocument();
+    expect(input).toHaveValue('New message');
+    expect(localStorage.getItem(MESSAGES_STORAGE_KEY)).toBeNull();
+    expect(screen.queryByText('New message')).not.toBeInTheDocument();
+  } finally {
+    setItemSpy.mockRestore();
   }
 });

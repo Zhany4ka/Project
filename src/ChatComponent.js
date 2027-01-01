@@ -1,9 +1,10 @@
-import { Message } from './Message';
-import { newMessageId, readMessages } from './chatHistory';
+﻿import { Message } from './Message';
+import { newMessageId, readMessages, saveMessages } from './chatHistory';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './App.css';
 
 const weatherUnavailable = 'Не удалось загрузить данные о погоде.';
+const storageErrorMessage = 'Не удалось сохранить данные: локальное хранилище браузера недоступно или переполнено.';
 
 async function loadWeather(query, weatherKey, signal) {
   const params = new URLSearchParams({
@@ -124,10 +125,15 @@ function ChatComponent({ currentUser, onLogout }) {
               text: replyingToMessage.text,
             } : null,
           };
+          const updatedMessages = [...messages, newMessage];
+          if (!saveMessages(updatedMessages)) {
+            openModal({
+              title: 'Ошибка',
+              body: storageErrorMessage
+            });
+            return;
+          }
           setReplyingToMessage(null);
-          const updatedMessages = [...messages, newMessage];        
-          // Сохранение всех сообщений в localStorage
-          localStorage.setItem('all_messages', JSON.stringify(updatedMessages));
           setMessages(updatedMessages);
           setText("");
       } else if (!isSendingAllowed && currentUser !== "Admin") {
@@ -147,14 +153,26 @@ function ChatComponent({ currentUser, onLogout }) {
       const updatedMessages = messages.map((message, i) => i === index
         ? { ...message, text: newText }
         : message);
-      localStorage.setItem('all_messages', JSON.stringify(updatedMessages));
+      if (!saveMessages(updatedMessages)) {
+        openModal({
+          title: 'Ошибка',
+          body: storageErrorMessage
+        });
+        return;
+      }
       setMessages(updatedMessages);
   };
 
   const handleDelete = (index) => {
       const updatedMessages = [...messages];
       updatedMessages.splice(index, 1);
-      localStorage.setItem('all_messages', JSON.stringify(updatedMessages));
+      if (!saveMessages(updatedMessages)) {
+        openModal({
+          title: 'Ошибка',
+          body: storageErrorMessage
+        });
+        return;
+      }
       setMessages(updatedMessages);
   };
   const toggleDevTools = () => {
