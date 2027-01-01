@@ -86,6 +86,19 @@ describe('normalizeWeather', () => {
     expect(result.icon).toBeNull();
   });
 
+  it.each(['01d', '04n', '50d'])('keeps a valid OpenWeatherMap icon code: %s', icon => {
+    const result = normalizeWeather({ ...payload, weather: [{ icon, description: 'sky' }] });
+    expect(result.icon).toBe(icon);
+  });
+
+  it.each([
+    '', '1d', '001d', '01x', '01D', '01d.png', '../01d', '01d/../../evil',
+    'https://evil.example/icon.png', 42, null,
+  ])('drops an icon code that is not a real OpenWeatherMap code: %p', icon => {
+    const result = normalizeWeather({ ...payload, weather: [{ icon, description: 'sky' }] });
+    expect(result.icon).toBeNull();
+  });
+
   it('rejects non-finite optional measurements', () => {
     const result = normalizeWeather({
       ...payload,

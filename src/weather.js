@@ -24,6 +24,10 @@ function isFiniteNumber(value) {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+// OpenWeatherMap icon codes are two digits followed by d (day) or n (night).
+// The code is interpolated into an image URL, so anything else is dropped.
+const WEATHER_ICON_PATTERN = /^\d{2}[dn]$/;
+
 /**
  * Converts an OpenWeatherMap payload into the flat shape the widget renders.
  * Returns null when a required field is missing or has an unexpected type;
@@ -50,7 +54,9 @@ export function normalizeWeather(data) {
     pressure: isFiniteNumber(data.main.pressure) ? data.main.pressure : null,
     windSpeed: data.wind.speed,
     description: condition.description,
-    icon: typeof condition.icon === 'string' && condition.icon ? condition.icon : null,
+    icon: typeof condition.icon === 'string' && WEATHER_ICON_PATTERN.test(condition.icon)
+      ? condition.icon
+      : null,
   };
 }
 
