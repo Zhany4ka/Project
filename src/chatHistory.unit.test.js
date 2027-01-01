@@ -97,6 +97,21 @@ describe('createMessage', () => {
     expect(malformed.fileName).toBeNull();
   });
 
+  it.each(['javascript:alert(1)', 'http://example.test/file.txt', 'file:///etc/passwd', '  '])(
+    'drops an unsafe attachment URL when building a message: %p',
+    file => {
+      const message = createMessage({ sender: 'Bob', text: 'File', file, fileName: 'x.txt' });
+      expect(message.file).toBeNull();
+    },
+  );
+
+  it('keeps data: and blob: attachment URLs', () => {
+    const data = 'data:text/plain;base64,aGVsbG8=';
+    const blob = 'blob:https://example.test/id';
+    expect(createMessage({ sender: 'Bob', text: 'A', file: data }).file).toBe(data);
+    expect(createMessage({ sender: 'Bob', text: 'B', file: blob }).file).toBe(blob);
+  });
+
   it('falls back to the current time when the timestamp is invalid', () => {
     const before = Date.now();
     const message = createMessage({ sender: 'Bob', text: 'Hi', timestamp: 12345 });

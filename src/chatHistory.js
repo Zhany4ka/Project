@@ -74,7 +74,7 @@ export function createMessage({
     text: typeof text === 'string' ? text.trim() : '',
     timestamp: normalizedTimestamp,
     reported: reported === true,
-    file: typeof file === 'string' && file ? file : null,
+    file: normalizeAttachmentUrl(file),
     fileName: typeof fileName === 'string' && fileName ? fileName : null,
     replyTo: readReplySnapshot(replyTo),
   };
