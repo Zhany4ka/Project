@@ -78,5 +78,28 @@ export function useMessages() {
     return { ok: true, error: null };
   }, [messages, replaceMessages]);
 
-  return { messages, sendMessage, editMessage, deleteMessage };
+  /**
+   * Removes every message written by `actor` and keeps messages of other
+   * authors. Replies written by others keep their quoted snapshot.
+   */
+  const deleteMessagesByAuthor = useCallback((actor) => {
+    const ownMessages = messages.filter(message => message.sender === actor);
+    if (ownMessages.length === 0) {
+      return { ok: true, error: null, deleted: 0 };
+    }
+
+    const nextMessages = messages.filter(message => message.sender !== actor);
+    if (!replaceMessages(nextMessages)) {
+      return { ok: false, error: 'storage-unavailable' };
+    }
+    return { ok: true, error: null, deleted: ownMessages.length };
+  }, [messages, replaceMessages]);
+
+  return {
+    messages,
+    sendMessage,
+    editMessage,
+    deleteMessage,
+    deleteMessagesByAuthor,
+  };
 }

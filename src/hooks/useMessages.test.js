@@ -395,3 +395,74 @@ describe('cross-tab synchronisation', () => {
     removeSpy.mockRestore();
   });
 });
+
+describe('deleteMessagesByAuthor', () => {
+  const bobMessage = { ...existing, id: 'm2', sender: 'Bob', text: 'From Bob' };
+  const secondAliceMessage = { ...existing, id: 'm3', sender: 'Alice', text: 'Second from Alice' };
+
+  it('removes only the messages of the given author', () => {
+    seed([existing, bobMessage, secondAliceMessage]);
+    const { result } = renderHook(() => useMessages());
+
+    let response;
+    act(() => {
+      response = result.current.deleteMessagesByAuthor('Alice');
+    });
+
+    expect(response).toEqual({ ok: true, error: null, deleted: 2 });
+    expect(result.current.messages).toEqual([bobMessage]);
+    expect(storedMessages()).toEqual([bobMessage]);
+  });
+
+  it('does nothing when the author has no messages', () => {
+    seed([bobMessage]);
+    const { result } = renderHook(() => useMessages());
+    const setItemSpy = jest.spyOn(Storage.prototype, 'setItem');
+
+    try {
+      let response;
+      act(() => {
+        response = result.current.deleteMessagesByAuthor('Alice');
+      });
+
+      expect(response).toEqual({ ok: true, error: null, deleted: 0 });
+      expect(setItemSpy).not.toHaveBeenCalled();
+      expect(result.current.messages).toEqual([bobMessage]);
+    } finally {
+      setItemSpy.mockRestore();
+    }
+  });
+
+  it('keeps the history when storage rejects the write', () => {
+    seed([existing, bobMessage]);
+    const { result } = renderHook(() => useMessages());
+    const setItemSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+
+    try {
+      let response;
+      act(() => {
+        response = result.current.deleteMessagesByAuthor('Alice');
+      });
+
+      expect(response).toEqual({ ok: false, error: 'storage-unavailable' });
+      expect(result.current.messages).toEqual([existing, bobMessage]);
+    } finally {
+      setItemSpy.mockRestore();
+    }
+  });
+
+  it('does not treat a different case as the same author', () => {
+    seed([existing]);
+    const { result } = renderHook(() => useMessages());
+
+    let response;
+    act(() => {
+      response = result.current.deleteMessagesByAuthor('alice');
+    });
+
+    expect(response).toEqual({ ok: true, error: null, deleted: 0 });
+    expect(storedMessages()).toEqual([existing]);
+  });
+});
