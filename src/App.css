@@ -20,6 +20,18 @@ body {
   text-align: center;
 }
 
+#header .chat-title {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+#header .current-user {
+  display: block;
+  font-size: 12px;
+  opacity: 0.9;
+}
+
 #messages {
   flex: 1;
   overflow-y: auto;

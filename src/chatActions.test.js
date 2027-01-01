@@ -307,6 +307,14 @@ test('does not scroll when a message is deleted', () => {
   expect(log.scrollTop).toBe(0);
 });
 
+test('shows the signed-in user in the chat header', () => {
+  seed([message()]);
+  render(<ChatComponent currentUser="Alice" />);
+
+  expect(screen.getByRole('heading', { level: 1, name: 'Чат' })).toBeInTheDocument();
+  expect(screen.getByText('Вы вошли как Alice')).toBeInTheDocument();
+});
+
 test('rejects an oversized attachment, keeps the draft and sends nothing', async () => {
   render(<ChatComponent currentUser="Alice" />);
   const input = document.querySelector('input[type="file"]');

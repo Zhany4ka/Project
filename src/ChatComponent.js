@@ -152,7 +152,10 @@ const openCityModal = () => {
 };
   return (
         <div id="chatContainer">
-            <div id="header">Чат</div>
+            <header id="header">
+                <h1 className="chat-title">Чат</h1>
+                <span className="current-user">Вы вошли как {currentUser}</span>
+            </header>
             {modal && (
         <Modal
           title={modal.title}
