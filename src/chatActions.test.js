@@ -109,14 +109,49 @@ test('offers edit and delete only on own messages', () => {
   expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument();
 });
 
-test('deletes an own message from the history', () => {
+test('asks for confirmation before deleting an own message', () => {
   seed([message(), message({ id: 'm2', text: 'Second message' })]);
   render(<ChatComponent currentUser="Alice" />);
 
   openMessageMenu('Hello');
   fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
 
+  const dialog = screen.getByRole('dialog', { name: 'Удалить сообщение?' });
+  expect(screen.getByText('Hello')).toBeInTheDocument();
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Отмена' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByText('Hello')).toBeInTheDocument();
+  expect(savedMessages()).toHaveLength(2);
+
+  openMessageMenu('Hello');
+  fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+  const confirmation = screen.getByRole('dialog', { name: 'Удалить сообщение?' });
+  expect(within(confirmation).getByRole('button', { name: 'Удалить' })).toHaveClass('danger');
+  fireEvent.click(within(confirmation).getByRole('button', { name: 'Удалить' }));
+
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.queryByText('Hello')).not.toBeInTheDocument();
   expect(screen.getByText('Second message')).toBeInTheDocument();
   expect(savedMessages().map(item => item.id)).toEqual(['m2']);
+});
+
+test('keeps the delete dialog open when the history cannot be written', () => {
+  seed([message()]);
+  const setItemSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('QuotaExceededError');
+  });
+
+  render(<ChatComponent currentUser="Alice" />);
+  openMessageMenu('Hello');
+  fireEvent.click(screen.getByRole('button', { name: 'Удалить' }));
+  const dialog = screen.getByRole('dialog', { name: 'Удалить сообщение?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
+
+  const stillOpen = screen.getByRole('dialog', { name: 'Удалить сообщение?' });
+  expect(within(stillOpen).getByRole('alert')).toHaveTextContent(
+    'Не удалось сохранить данные: локальное хранилище браузера недоступно или переполнено.',
+  );
+  expect(screen.getByText('Hello')).toBeInTheDocument();
+  setItemSpy.mockRestore();
 });

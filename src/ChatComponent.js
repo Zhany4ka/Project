@@ -152,11 +152,17 @@ function ChatComponent({ currentUser, onLogout }) {
     });
   };
 
-  const handleDelete = (id) => {
-    const result = deleteMessage(id, currentUser);
-    if (!result.ok) {
-      openModal({ title: 'Ошибка', body: chatErrorMessage(result.error) });
-    }
+  const openDeleteModal = (message) => {
+    openModal({
+      title: 'Удалить сообщение?',
+      body: 'Сообщение будет удалено из локальной истории без возможности восстановления.',
+      confirmLabel: 'Удалить',
+      danger: true,
+      onConfirm: () => {
+        const result = deleteMessage(message.id, currentUser);
+        return result.ok ? undefined : chatErrorMessage(result.error);
+      },
+    });
   };
   const toggleDevTools = () => {
     setShowDevTools(!showDevTools);
@@ -306,7 +312,7 @@ const handleKeyPress = (event) => {
                             isTargeted={message.id === targetId}
                             message={message}
                             onRequestEdit={openEditModal}
-                            onRequestDelete={(target) => handleDelete(target.id)}
+                            onRequestDelete={openDeleteModal}
                             sender={sender}
                             setReplyingToMessage={setReplyingToMessage}
                             goToOriginalMessage={goToOriginalMessage}
