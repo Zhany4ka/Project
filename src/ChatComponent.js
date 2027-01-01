@@ -5,26 +5,9 @@ import { chatErrorMessage } from './messageRules';
 import { prepareAttachment } from './fileAttachments';
 import { useChatSettings } from './hooks/useChatSettings';
 import { useMessages } from './hooks/useMessages';
+import { WEATHER_UNAVAILABLE_MESSAGE, loadWeather, weatherIconUrl } from './weather';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './App.css';
-
-const weatherUnavailable = 'Не удалось загрузить данные о погоде.';
-
-async function loadWeather(query, weatherKey, signal) {
-  const params = new URLSearchParams({
-    ...query, units: 'metric', lang: 'ru', appid: weatherKey
-  });
-  const response = await fetch('https://api.openweathermap.org/data/2.5/weather?' + params, { signal });
-  if (!response.ok) {
-    throw new Error('Не удалось загрузить данные о погоде.');
-  }
-
-  const data = await response.json();
-  if (!data?.main || !data?.wind || !data?.weather?.[0]) {
-    throw new Error('Ответ сервиса погоды неполный.');
-  }
-  return data;
-}
 
 function ChatComponent({ currentUser, onLogout }) {
   const weatherKey = process.env.REACT_APP_OPENWEATHER_API_KEY;
@@ -232,24 +215,30 @@ const openCityModal = () => {
         ) : weatherData ? (
           <div>
           <div className="weather-header">
-              <h3>Погода в {weatherData.name}</h3>
-          </div>     
-          <div className="weather-info">     
-              <img 
-                  src={`https://openweathermap.org/img/wn/${weatherData.weather[0].icon}.png`}
-                  alt={weatherData.weather[0].description} 
-                  className="weather-icon" 
-              />
-              <span className="weather-temperature">🌡 {Math.round(weatherData.main.temp)}°C</span>
-              <span className="weather-humidity">Влажность: {weatherData.main.humidity}%</span>
-              <span className="weather-wind">Ветер: {weatherData.wind.speed} м/с</span>
-              <span className="weather-pressure">Давление: {weatherData.main.pressure} гПа</span>
-              {weatherData.main.temp <= 0 && <button className="weather-warning cold">❄️</button>}
-              {weatherData.main.temp >= 30 && <button className="weather-warning hot">🔥</button>}
+              <h3>Погода в {weatherData.city}</h3>
           </div>
-      </div>     
+          <div className="weather-info">
+              {weatherData.icon && (
+                <img
+                    src={weatherIconUrl(weatherData.icon)}
+                    alt={weatherData.description}
+                    className="weather-icon"
+                />
+              )}
+              <span className="weather-temperature">🌡 {Math.round(weatherData.temperature)}°C</span>
+              {weatherData.humidity !== null && (
+                <span className="weather-humidity">Влажность: {weatherData.humidity}%</span>
+              )}
+              <span className="weather-wind">Ветер: {weatherData.windSpeed} м/с</span>
+              {weatherData.pressure !== null && (
+                <span className="weather-pressure">Давление: {weatherData.pressure} гПа</span>
+              )}
+              {weatherData.temperature <= 0 && <button className="weather-warning cold">❄️</button>}
+              {weatherData.temperature >= 30 && <button className="weather-warning hot">🔥</button>}
+          </div>
+      </div>
         ) : (
-            <div>{weatherUnavailable}</div>
+            <div>{WEATHER_UNAVAILABLE_MESSAGE}</div>
         )
     }
 </div>}
