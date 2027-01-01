@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { Message } from './Message';
+import { Message, clampMenuPosition } from './Message';
 
 const handlers = {
   onRequestEdit: jest.fn(),
@@ -185,5 +185,54 @@ describe('actions menu', () => {
     expect(messages[0].querySelector('.contextMenu')).toBeNull();
     expect(screen.getByRole('menuitem', { name: 'Ответить' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Редактировать' })).not.toBeInTheDocument();
+  });
+});
+
+describe('menu positioning', () => {
+  const originalWidth = window.innerWidth;
+  const originalHeight = window.innerHeight;
+
+  function setViewport(width, height) {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+  }
+
+  afterEach(() => {
+    setViewport(originalWidth, originalHeight);
+  });
+
+  test('clampMenuPosition keeps coordinates inside the viewport', () => {
+    setViewport(1024, 768);
+
+    expect(clampMenuPosition(100, 120)).toEqual({ x: 100, y: 120 });
+    expect(clampMenuPosition(-50, -20)).toEqual({ x: 8, y: 8 });
+    expect(clampMenuPosition(5000, 5000)).toEqual({ x: 1024 - 170 - 8, y: 768 - 150 - 8 });
+  });
+
+  test('clampMenuPosition never returns values below the margin on tiny viewports', () => {
+    setViewport(100, 80);
+    expect(clampMenuPosition(50, 50)).toEqual({ x: 8, y: 8 });
+  });
+
+  test('a right-click near the bottom-right corner opens the menu fully inside the viewport', () => {
+    setViewport(400, 300);
+    renderMessage(ownMessage);
+
+    fireEvent.contextMenu(document.querySelector('.message'), { clientX: 390, clientY: 290 });
+
+    const menu = screen.getByRole('menu');
+    expect(menu.style.left).toBe(`${400 - 170 - 8}px`);
+    expect(menu.style.top).toBe(`${300 - 150 - 8}px`);
+  });
+
+  test('the menu closes when the window is resized or the page scrolls', () => {
+    renderMessage(ownMessage);
+    openOwnMenu();
+    fireEvent.resize(window);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    openOwnMenu();
+    fireEvent.scroll(window);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });

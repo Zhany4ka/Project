@@ -587,7 +587,7 @@ color: #B71C1C;
 .contextMenu {
   animation: slideIn 0.2s forwards;
   padding: 10px 0;  
-  position: absolute;
+  position: fixed;
   border: 1px solid #e3e6e8;
   background-color: #ffffff;
   border-radius: 4px;
@@ -597,6 +597,9 @@ color: #B71C1C;
   display: flex;
   flex-direction: column;
   gap: 5px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
 }
 .contextMenu button {
   box-sizing: border-box; 

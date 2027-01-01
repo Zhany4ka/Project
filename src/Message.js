@@ -1,6 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { formatFullTimestamp, formatTimestamp, parseTimestamp } from './formatTimestamp';
 
+const MENU_ESTIMATED_WIDTH = 170;
+const MENU_ESTIMATED_HEIGHT = 150;
+const MENU_VIEWPORT_MARGIN = 8;
+
+/**
+ * Keeps a context menu inside the viewport. Coordinates are relative to the
+ * viewport because the menu uses position: fixed.
+ */
+export function clampMenuPosition(x, y) {
+  const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 0;
+  const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 0;
+  const maxX = Math.max(MENU_VIEWPORT_MARGIN, viewportWidth - MENU_ESTIMATED_WIDTH - MENU_VIEWPORT_MARGIN);
+  const maxY = Math.max(MENU_VIEWPORT_MARGIN, viewportHeight - MENU_ESTIMATED_HEIGHT - MENU_VIEWPORT_MARGIN);
+  return {
+    x: Math.min(Math.max(x, MENU_VIEWPORT_MARGIN), maxX),
+    y: Math.min(Math.max(y, MENU_VIEWPORT_MARGIN), maxY),
+  };
+}
+
 export function Message({
   message,
   isTargeted = Boolean(message.isTargeted),
@@ -60,10 +79,23 @@ export function Message({
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [showContextMenu]);
 
+  useEffect(() => {
+    if (!showContextMenu) return undefined;
+    // The menu is fixed to the viewport, so scrolling or resizing would leave
+    // it floating next to the wrong message. Close it instead.
+    const close = () => setShowContextMenu(false);
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true);
+    return () => {
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', close, true);
+    };
+  }, [showContextMenu]);
+
   const handleRightClick = (event) => {
     event.preventDefault();
     focusFirstItemRef.current = false;
-    setContextMenuPosition({ x: event.clientX, y: event.clientY });
+    setContextMenuPosition(clampMenuPosition(event.clientX, event.clientY));
     setShowContextMenu(true);
   };
 
@@ -76,7 +108,7 @@ export function Message({
     }
     const rect = event.currentTarget.getBoundingClientRect();
     focusFirstItemRef.current = true;
-    setContextMenuPosition({ x: rect.right, y: rect.bottom });
+    setContextMenuPosition(clampMenuPosition(rect.left, rect.bottom));
     setShowContextMenu(true);
   };
 
