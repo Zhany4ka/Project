@@ -1,10 +1,10 @@
-import { Message } from './Message';
+﻿import { Message } from './Message';
 import { createMessage, readMessages, saveMessages } from './chatHistory';
+import { chatErrorMessage } from './messageRules';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './App.css';
 
 const weatherUnavailable = 'Не удалось загрузить данные о погоде.';
-const storageErrorMessage = 'Не удалось сохранить данные: локальное хранилище браузера недоступно или переполнено.';
 
 async function loadWeather(query, weatherKey, signal) {
   const params = new URLSearchParams({
@@ -125,7 +125,7 @@ function ChatComponent({ currentUser, onLogout }) {
           if (!saveMessages(updatedMessages)) {
             openModal({
               title: 'Ошибка',
-              body: storageErrorMessage
+              body: chatErrorMessage('storage-unavailable')
             });
             return;
           }
@@ -152,7 +152,7 @@ function ChatComponent({ currentUser, onLogout }) {
       if (!saveMessages(updatedMessages)) {
         openModal({
           title: 'Ошибка',
-          body: storageErrorMessage
+          body: chatErrorMessage('storage-unavailable')
         });
         return;
       }
@@ -165,7 +165,7 @@ function ChatComponent({ currentUser, onLogout }) {
       if (!saveMessages(updatedMessages)) {
         openModal({
           title: 'Ошибка',
-          body: storageErrorMessage
+          body: chatErrorMessage('storage-unavailable')
         });
         return;
       }
