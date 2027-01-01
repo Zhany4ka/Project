@@ -1,7 +1,8 @@
-import { Message } from './Message';
+﻿import { Message } from './Message';
 import Modal from './components/Modal';
 import MessageComposer from './components/MessageComposer';
 import WeatherWidget from './components/WeatherWidget';
+import DevToolsPanel from './components/DevToolsPanel';
 import { chatErrorMessage } from './messageRules';
 import { prepareAttachment } from './fileAttachments';
 import { useChatSettings } from './hooks/useChatSettings';
@@ -47,9 +48,7 @@ function ChatComponent({ currentUser, onLogout }) {
     ? messages.find(message => message.id === replyingToId) || null
     : null;
   const [modal, setModal] = useState(null);
-  const [customModalTitle, setCustomModalTitle] = useState("");
-  const [customModalBody, setCustomModalBody] = useState("");
-  const [customModalInput, setCustomModalInput] = useState(false);
+
   useEffect(() => {
     setSender(currentUser);
   }, [currentUser]);
@@ -124,9 +123,8 @@ function ChatComponent({ currentUser, onLogout }) {
       },
     });
   };
-  const toggleDevTools = () => {
-    setShowDevTools(!showDevTools);
-};
+  const toggleDevTools = () => setShowDevTools((open) => !open);
+
   const openModal = (content) => {
     setModal({ input: false, onConfirm: null, ...content });
   };
@@ -177,58 +175,14 @@ const openCityModal = () => {
               <WeatherWidget weather={weatherData} loading={loading} onChooseCity={openCityModal} />
             )}
             {showDevTools && (
-            <div className="devToolsPanel">
-              <h3>Настройки разработчика</h3>
-              <label>
-            <input 
-                type="checkbox" 
-                checked={isSendingAllowed} 
-                onChange={() => setSendingAllowed(!isSendingAllowed)} 
-            />
-            Разрешить отправку сообщений
-            </label>
-            <br/><br/>
-            <label>
-            <input 
-                type="checkbox" 
-                checked={isFileSendingAllowed} 
-                onChange={() => setFileSendingAllowed(!isFileSendingAllowed)} 
-            />
-            Разрешить отправку файлов
-            </label>
-            <br/><br/>
-            <h4>Создать кастомное модальное окно:</h4>
-    <input 
-      type="text" 
-      placeholder="Заголовок"
-      value={customModalTitle}
-      onChange={(e) => setCustomModalTitle(e.target.value)}
-    />
-    <input 
-      type="text" 
-      placeholder="Содержание"
-      value={customModalBody}
-      onChange={(e) => setCustomModalBody(e.target.value)}
-    />
-    <label>
-      <input 
-        type="checkbox" 
-        checked={customModalInput}
-        onChange={() => setCustomModalInput(!customModalInput)}
-      />
-      Включить ввод в модальном окне
-    </label>
-    <button onClick={() => {
-      openModal({
-        title: customModalTitle,
-        body: customModalBody,
-        input: customModalInput,
-        onConfirm: null
-      });
-    }}>Открыть модальное окно</button>
-            </div>
-            )}   
-            <>
+              <DevToolsPanel
+                isSendingAllowed={isSendingAllowed}
+                isFileSendingAllowed={isFileSendingAllowed}
+                onToggleSending={() => setSendingAllowed(!isSendingAllowed)}
+                onToggleFiles={() => setFileSendingAllowed(!isFileSendingAllowed)}
+                onOpenModal={openModal}
+              />
+            )}<>
             <>
         <button className="logout-button" onClick={handleLogout}>Выход</button>
     </>
@@ -255,8 +209,17 @@ const openCityModal = () => {
             )
         }
                 <MessageComposer onSend={handleSend} canAttach={isFileSendingAllowed} />
-                {currentUser === "Admin" && (
-                <button className="devToolsButton" onClick={toggleDevTools}>D</button>
+                {currentUser === 'Admin' && (
+                <button
+                    type="button"
+                    className="devToolsButton"
+                    onClick={toggleDevTools}
+                    aria-label="Настройки разработчика"
+                    aria-expanded={showDevTools}
+                    aria-controls={showDevTools ? 'devToolsPanel' : undefined}
+                >
+                    D
+                </button>
             )}
             </>
     </div>
