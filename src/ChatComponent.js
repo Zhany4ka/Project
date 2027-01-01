@@ -205,9 +205,15 @@ const openCityModal = () => {
                 </div>
                 {
             replyingToMessage && (
-                <div className="replying-to">
-                    Отвечаете на: {replyingToMessage.text}
-                    <button onClick={() => setReplyingToId(null)}>✖</button>
+                <div className="replying-to" role="status">
+                    <span className="replying-to-text">Отвечаете на: {replyingToMessage.text}</span>
+                    <button
+                        type="button"
+                        onClick={() => setReplyingToId(null)}
+                        aria-label="Отменить ответ"
+                    >
+                        ✖
+                    </button>
                 </div>
             )
         }

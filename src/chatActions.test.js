@@ -315,6 +315,25 @@ test('shows the signed-in user in the chat header', () => {
   expect(screen.getByText('Вы вошли как Alice')).toBeInTheDocument();
 });
 
+test('cancels a pending reply through an accessible banner button', () => {
+  seed([message()]);
+  render(<ChatComponent currentUser="Alice" />);
+  openMessageMenu('Hello');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Ответить' }));
+
+  const banner = screen.getByRole('status');
+  expect(banner).toHaveTextContent('Отвечаете на: Hello');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Отменить ответ' }));
+  expect(screen.queryByText(/Отвечаете на:/)).not.toBeInTheDocument();
+
+  fireEvent.change(screen.getByPlaceholderText('Введите сообщение...'), {
+    target: { value: 'Plain message' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+  expect(savedMessages()[savedMessages().length - 1].replyTo).toBeNull();
+});
+
 test('rejects an oversized attachment, keeps the draft and sends nothing', async () => {
   render(<ChatComponent currentUser="Alice" />);
   const input = document.querySelector('input[type="file"]');

@@ -382,6 +382,11 @@ color: #B71C1C;
   justify-content: space-between;
 }
 
+.replying-to-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .replying-to button {
   background: none;
   border: none;
