@@ -144,14 +144,14 @@ function ChatComponent({ currentUser, onLogout }) {
   };
 
   const handleEdit = (id, newText) => {
-    const result = editMessage(id, newText);
+    const result = editMessage(id, newText, currentUser);
     if (!result.ok) {
       openModal({ title: 'Ошибка', body: chatErrorMessage(result.error) });
     }
   };
 
   const handleDelete = (id) => {
-    const result = deleteMessage(id);
+    const result = deleteMessage(id, currentUser);
     if (!result.ok) {
       openModal({ title: 'Ошибка', body: chatErrorMessage(result.error) });
     }

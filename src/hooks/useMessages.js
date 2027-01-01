@@ -27,9 +27,10 @@ export function useMessages() {
     return { ok: true, error: null, message };
   }, [messages, replaceMessages]);
 
-  const editMessage = useCallback((id, newText) => {
-    const existing = messages.some(message => message.id === id);
-    if (!existing) return { ok: false, error: 'message-not-found' };
+  const editMessage = useCallback((id, newText, actor) => {
+    const target = messages.find(message => message.id === id);
+    if (!target) return { ok: false, error: 'message-not-found' };
+    if (target.sender !== actor) return { ok: false, error: 'not-allowed' };
 
     const textCheck = validateMessageText(newText);
     if (!textCheck.valid) return { ok: false, error: textCheck.error };
@@ -49,9 +50,10 @@ export function useMessages() {
     return { ok: true, error: null };
   }, [messages, replaceMessages]);
 
-  const deleteMessage = useCallback((id) => {
-    const existing = messages.some(message => message.id === id);
-    if (!existing) return { ok: false, error: 'message-not-found' };
+  const deleteMessage = useCallback((id, actor) => {
+    const target = messages.find(message => message.id === id);
+    if (!target) return { ok: false, error: 'message-not-found' };
+    if (target.sender !== actor) return { ok: false, error: 'not-allowed' };
 
     const nextMessages = messages.filter(message => message.id !== id);
     if (!replaceMessages(nextMessages)) {

@@ -117,7 +117,7 @@ test('editMessage replaces the text of the message with the given id', () => {
 
   let response;
   act(() => {
-    response = result.current.editMessage('m2', 'Edited');
+    response = result.current.editMessage('m2', 'Edited', 'Alice');
   });
 
   expect(response).toEqual({ ok: true, error: null });
@@ -132,7 +132,7 @@ test('editMessage reports an unknown id', () => {
 
   let response;
   act(() => {
-    response = result.current.editMessage('missing', 'Edited');
+    response = result.current.editMessage('missing', 'Edited', 'Alice');
   });
 
   expect(response).toEqual({ ok: false, error: 'message-not-found' });
@@ -144,7 +144,7 @@ test('editMessage trims the new text before storing it', () => {
   const { result } = renderHook(() => useMessages());
 
   act(() => {
-    result.current.editMessage('m1', '  Updated text  ');
+    result.current.editMessage('m1', '  Updated text  ', 'Alice');
   });
 
   expect(result.current.messages[0].text).toBe('Updated text');
@@ -157,7 +157,7 @@ test('editMessage rejects blank text and keeps the original message', () => {
 
   let response;
   act(() => {
-    response = result.current.editMessage('m1', '   ');
+    response = result.current.editMessage('m1', '   ', 'Alice');
   });
 
   expect(response).toEqual({ ok: false, error: 'message-required' });
@@ -171,7 +171,7 @@ test('editMessage rejects text longer than the limit', () => {
 
   let response;
   act(() => {
-    response = result.current.editMessage('m1', 'a'.repeat(MAX_MESSAGE_LENGTH + 1));
+    response = result.current.editMessage('m1', 'a'.repeat(MAX_MESSAGE_LENGTH + 1), 'Alice');
   });
 
   expect(response).toEqual({ ok: false, error: 'message-too-long' });
@@ -207,7 +207,7 @@ test('editMessage keeps the reply previews of the edited message in sync', () =>
   const { result } = renderHook(() => useMessages());
 
   act(() => {
-    result.current.editMessage('m1', 'Updated text');
+    result.current.editMessage('m1', 'Updated text', 'Alice');
   });
 
   const [, reply, otherReply, unresolvedReply] = result.current.messages;
@@ -228,7 +228,7 @@ test('editMessage keeps state when storage rejects the write', () => {
   try {
     let response;
     act(() => {
-      response = result.current.editMessage('m1', 'Edited');
+      response = result.current.editMessage('m1', 'Edited', 'Alice');
     });
     expect(response).toEqual({ ok: false, error: 'storage-unavailable' });
     expect(result.current.messages[0].text).toBe('Hello');
@@ -243,7 +243,7 @@ test('deleteMessage removes only the message with the given id', () => {
 
   let response;
   act(() => {
-    response = result.current.deleteMessage('m1');
+    response = result.current.deleteMessage('m1', 'Alice');
   });
 
   expect(response).toEqual({ ok: true, error: null });
@@ -258,7 +258,7 @@ test('deleteMessage reports an unknown id', () => {
 
   let response;
   act(() => {
-    response = result.current.deleteMessage('missing');
+    response = result.current.deleteMessage('missing', 'Alice');
   });
 
   expect(response).toEqual({ ok: false, error: 'message-not-found' });
@@ -275,11 +275,64 @@ test('deleteMessage keeps state when storage rejects the write', () => {
   try {
     let response;
     act(() => {
-      response = result.current.deleteMessage('m1');
+      response = result.current.deleteMessage('m1', 'Alice');
     });
     expect(response).toEqual({ ok: false, error: 'storage-unavailable' });
     expect(result.current.messages).toEqual([existing]);
   } finally {
     setItemSpy.mockRestore();
   }
+});
+
+test('editMessage refuses to change a message written by another user', () => {
+  seed([existing]);
+  const { result } = renderHook(() => useMessages());
+
+  let response;
+  act(() => {
+    response = result.current.editMessage('m1', 'Hijacked', 'Bob');
+  });
+
+  expect(response).toEqual({ ok: false, error: 'not-allowed' });
+  expect(result.current.messages[0].text).toBe('Hello');
+  expect(storedMessages()).toEqual([existing]);
+});
+
+test('editMessage rejects a missing actor', () => {
+  seed([existing]);
+  const { result } = renderHook(() => useMessages());
+
+  let response;
+  act(() => {
+    response = result.current.editMessage('m1', 'Edited');
+  });
+
+  expect(response).toEqual({ ok: false, error: 'not-allowed' });
+  expect(storedMessages()).toEqual([existing]);
+});
+
+test('deleteMessage refuses to remove a message written by another user', () => {
+  seed([existing, { ...existing, id: 'm2', sender: 'Bob', text: 'Bob message' }]);
+  const { result } = renderHook(() => useMessages());
+
+  let response;
+  act(() => {
+    response = result.current.deleteMessage('m2', 'Alice');
+  });
+
+  expect(response).toEqual({ ok: false, error: 'not-allowed' });
+  expect(result.current.messages).toHaveLength(2);
+  expect(storedMessages()).toHaveLength(2);
+});
+
+test('deleteMessage lets the author remove their own message', () => {
+  seed([existing, { ...existing, id: 'm2', sender: 'Bob', text: 'Bob message' }]);
+  const { result } = renderHook(() => useMessages());
+
+  act(() => {
+    result.current.deleteMessage('m2', 'Bob');
+  });
+
+  expect(result.current.messages).toEqual([existing]);
+  expect(storedMessages()).toEqual([existing]);
 });
