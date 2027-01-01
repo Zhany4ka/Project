@@ -1,5 +1,5 @@
-﻿import { Message } from './Message';
-import { newMessageId, readMessages, saveMessages } from './chatHistory';
+import { Message } from './Message';
+import { createMessage, readMessages, saveMessages } from './chatHistory';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './App.css';
 
@@ -111,20 +111,16 @@ function ChatComponent({ currentUser, onLogout }) {
 
   const handleSend = () => {
       if ((isSendingAllowed || currentUser === "Admin") && sender.trim() && text.trim() && (isFileSendingAllowed || !file)) {
-          const newMessage = {
-            id: newMessageId(),
-            sender: sender.trim(),
-            text: text.trim() ,
-            timestamp: new Date().toISOString(), 
-            reported: false ,
+          const newMessage = createMessage({
+            sender,
+            text,
+            timestamp: new Date().toISOString(),
             file: file ? URL.createObjectURL(file) : null,
-            fileName: file ? file.name : null ,
-            replyTo: replyingToMessage ? {
-              id: replyingToMessage.id,
-              sender: replyingToMessage.sender,
-              text: replyingToMessage.text,
-            } : null,
-          };
+            fileName: file ? file.name : null,
+            replyTo: replyingToMessage
+              ? { id: replyingToMessage.id, sender: replyingToMessage.sender, text: replyingToMessage.text }
+              : null,
+          });
           const updatedMessages = [...messages, newMessage];
           if (!saveMessages(updatedMessages)) {
             openModal({

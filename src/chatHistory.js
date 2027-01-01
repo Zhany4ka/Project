@@ -43,6 +43,36 @@ function readReplySnapshot(replyTo) {
   };
 }
 
+/**
+ * Builds a new message in the same shape readMessages produces. Text and
+ * sender are trimmed, attachments are reduced to strings and the reply is
+ * stored as an immutable snapshot that is safe to persist.
+ */
+export function createMessage({
+  sender,
+  text,
+  timestamp,
+  file = null,
+  fileName = null,
+  replyTo = null,
+  reported = false,
+  id,
+} = {}) {
+  const normalizedTimestamp = typeof timestamp === 'string' && timestamp
+    ? timestamp
+    : new Date().toISOString();
+  return {
+    id: typeof id === 'string' && id ? id : newMessageId(),
+    sender: typeof sender === 'string' ? sender.trim() : '',
+    text: typeof text === 'string' ? text.trim() : '',
+    timestamp: normalizedTimestamp,
+    reported: reported === true,
+    file: typeof file === 'string' && file ? file : null,
+    fileName: typeof fileName === 'string' && fileName ? fileName : null,
+    replyTo: readReplySnapshot(replyTo),
+  };
+}
+
 function fallbackId(index, usedIds) {
   let id = `legacy-${index}`;
   let suffix = 0;

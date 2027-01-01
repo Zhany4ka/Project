@@ -1,4 +1,4 @@
-import { MESSAGES_STORAGE_KEY, readMessages, saveMessages } from './chatHistory';
+import { MESSAGES_STORAGE_KEY, createMessage, readMessages, saveMessages } from './chatHistory';
 
 const DEFAULTS = {
   timestamp: null,
@@ -36,6 +36,66 @@ describe('saveMessages', () => {
     expect(saveMessages('messages', { setItem })).toBe(false);
     expect(saveMessages({}, { setItem })).toBe(false);
     expect(setItem).not.toHaveBeenCalled();
+  });
+});
+
+describe('createMessage', () => {
+  it('creates a normalised message with a generated id and trimmed fields', () => {
+    const { id, ...message } = createMessage({
+      sender: '  Alice  ',
+      text: '  Hello  ',
+      timestamp: '2025-01-01T00:00:00.000Z',
+    });
+
+    expect(id).toMatch(/^[0-9a-f]{32}$/);
+    expect(message).toEqual({
+      sender: 'Alice',
+      text: 'Hello',
+      timestamp: '2025-01-01T00:00:00.000Z',
+      reported: false,
+      file: null,
+      fileName: null,
+      replyTo: null,
+    });
+  });
+
+  it('uses an explicit id and stores a reply as a trimmed snapshot', () => {
+    const message = createMessage({
+      id: 'm1',
+      sender: 'Bob',
+      text: 'Reply',
+      replyTo: { id: 'orig', sender: 'Alice', text: 'First', extra: 'ignored' },
+    });
+
+    expect(message.id).toBe('m1');
+    expect(message.replyTo).toEqual({ id: 'orig', sender: 'Alice', text: 'First' });
+  });
+
+  it('drops a malformed reply snapshot', () => {
+    expect(createMessage({ sender: 'Bob', text: 'Reply', replyTo: 'nope' }).replyTo).toBeNull();
+    expect(createMessage({ sender: 'Bob', text: 'Reply', replyTo: { sender: 'Alice' } }).replyTo).toBeNull();
+  });
+
+  it('keeps only string attachments and file names', () => {
+    const message = createMessage({
+      sender: 'Bob',
+      text: 'File',
+      file: 'data:text/plain;base64,aGVsbG8=',
+      fileName: 'hello.txt',
+    });
+    expect(message.file).toBe('data:text/plain;base64,aGVsbG8=');
+    expect(message.fileName).toBe('hello.txt');
+
+    const malformed = createMessage({ sender: 'Bob', text: 'File', file: 42, fileName: {} });
+    expect(malformed.file).toBeNull();
+    expect(malformed.fileName).toBeNull();
+  });
+
+  it('falls back to the current time when the timestamp is invalid', () => {
+    const before = Date.now();
+    const message = createMessage({ sender: 'Bob', text: 'Hi', timestamp: 12345 });
+    expect(Date.parse(message.timestamp)).toBeGreaterThanOrEqual(before - 1000);
+    expect(Date.parse(message.timestamp)).toBeLessThanOrEqual(Date.now() + 1000);
   });
 });
 
