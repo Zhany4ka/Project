@@ -3,6 +3,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import MessageComposer from './MessageComposer';
 import { MAX_MESSAGE_LENGTH } from '../messageRules';
 
+beforeEach(() => {
+  localStorage.clear();
+});
+
 function renderComposer(props = {}) {
   const onSend = jest.fn().mockResolvedValue({ ok: true });
   const result = render(<MessageComposer onSend={onSend} {...props} />);
@@ -179,4 +183,50 @@ test('shows a character counter only when approaching the limit', () => {
 
   type('a'.repeat(MAX_MESSAGE_LENGTH));
   expect(screen.getByText(`${MAX_MESSAGE_LENGTH} / ${MAX_MESSAGE_LENGTH}`)).toBeInTheDocument();
+});
+
+describe('draft persistence', () => {
+  const key = 'chatDraft:Alice';
+
+  test('restores an unsent draft and saves further typing', () => {
+    localStorage.setItem(key, 'Unsent draft');
+    renderComposer({ draftKey: key });
+    const textarea = screen.getByLabelText('Текст сообщения');
+    expect(textarea).toHaveValue('Unsent draft');
+
+    type('Updated draft');
+    expect(localStorage.getItem(key)).toBe('Updated draft');
+  });
+
+  test('removes the stored draft after a successful send', async () => {
+    localStorage.setItem(key, 'To send');
+    renderComposer({ draftKey: key });
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    await flush();
+
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(screen.getByLabelText('Текст сообщения')).toHaveValue('');
+  });
+
+  test('keeps the stored draft after a failed send', async () => {
+    localStorage.setItem(key, 'Keep me');
+    const onSend = jest.fn().mockResolvedValue({ ok: false });
+    render(<MessageComposer onSend={onSend} draftKey={key} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+    await flush();
+
+    expect(localStorage.getItem(key)).toBe('Keep me');
+    expect(screen.getByLabelText('Текст сообщения')).toHaveValue('Keep me');
+  });
+
+  test('does not touch storage when no draft key is provided', () => {
+    const setItemSpy = jest.spyOn(Storage.prototype, 'setItem');
+    try {
+      renderComposer();
+      type('No persistence');
+      expect(setItemSpy).not.toHaveBeenCalled();
+    } finally {
+      setItemSpy.mockRestore();
+    }
+  });
 });

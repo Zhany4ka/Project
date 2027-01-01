@@ -9,6 +9,7 @@ import { copyText } from './clipboard';
 import { filterMessages } from './messageSearch';
 import { historyFileName, serializeHistory } from './exportHistory';
 import { downloadTextFile } from './download';
+import { draftKey } from './draftStorage';
 import { useChatSettings } from './hooks/useChatSettings';
 import { useMessages } from './hooks/useMessages';
 import { useWeather } from './hooks/useWeather';
@@ -339,7 +340,11 @@ const openCityModal = () => {
                 </div>
             )
         }
-                <MessageComposer onSend={handleSend} canAttach={isFileSendingAllowed} />
+                <MessageComposer
+                    onSend={handleSend}
+                    canAttach={isFileSendingAllowed}
+                    draftKey={draftKey(currentUser)}
+                />
                 {currentUser === 'Admin' && (
                 <button
                     type="button"

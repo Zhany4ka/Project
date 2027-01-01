@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MAX_MESSAGE_LENGTH } from '../messageRules';
+import { readDraft, saveDraft } from '../draftStorage';
 
 /**
  * Owns the draft of a new message (text and optional File).
@@ -9,9 +10,10 @@ import { MAX_MESSAGE_LENGTH } from '../messageRules';
  *   resolve to { ok: boolean }. The draft is cleared only when ok is true;
  *   errors are reported by the parent.
  * - canAttach: whether the file picker is available.
+ * - draftKey: optional localStorage key under which the unsent text is kept.
  */
-function MessageComposer({ onSend, canAttach = true }) {
-  const [text, setText] = useState('');
+function MessageComposer({ onSend, canAttach = true, draftKey }) {
+  const [text, setText] = useState(() => (draftKey ? readDraft(draftKey) : ''));
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const fileInputRef = useRef(null);
@@ -29,6 +31,11 @@ function MessageComposer({ onSend, canAttach = true }) {
     refocusRef.current = false;
     if (textareaRef.current) textareaRef.current.focus();
   }, [busy]);
+
+  useEffect(() => {
+    if (!draftKey) return;
+    saveDraft(draftKey, text);
+  }, [draftKey, text]);
 
   const clearFile = () => {
     setFile(null);
