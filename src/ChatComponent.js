@@ -15,8 +15,18 @@ function ChatComponent({ currentUser, onLogout }) {
   const { messages, sendMessage, editMessage, deleteMessage } = useMessages();
   const [targetId, setTargetId] = useState(null);
   const targetTimer = useRef(null);
+  const messagesRef = useRef(null);
+  const previousMessageCount = useRef(messages.length);
 
   useEffect(() => () => clearTimeout(targetTimer.current), []);
+  useEffect(() => {
+    // Follow the conversation when it grows, but do not jump on the initial
+    // render or when a message is deleted.
+    if (messages.length > previousMessageCount.current && messagesRef.current) {
+      messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
+    }
+    previousMessageCount.current = messages.length;
+  }, [messages.length]);
   const [showDevTools, setShowDevTools] = useState(false);
   const {
     isSendingAllowed,
@@ -172,7 +182,7 @@ const openCityModal = () => {
             <>
         <button type="button" className="logout-button" onClick={onLogout}>Выход</button>
     </>
-                <div id="messages" role="log" aria-label="Сообщения">
+                <div id="messages" role="log" aria-label="Сообщения" ref={messagesRef}>
                     {messages.length === 0 ? (
                         <p className="empty-history">Сообщений пока нет. Напишите первое сообщение.</p>
                     ) : (

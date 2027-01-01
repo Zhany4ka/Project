@@ -272,6 +272,41 @@ test('replaces the empty state with the first message', () => {
   expect(screen.getByText('Hello')).toBeInTheDocument();
 });
 
+test('scrolls to the newest message when the conversation grows', async () => {
+  render(<ChatComponent currentUser="Alice" />);
+  const log = screen.getByRole('log', { name: 'Сообщения' });
+  Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 500 });
+  expect(log.scrollTop).toBe(0);
+
+  fireEvent.change(screen.getByPlaceholderText('Введите сообщение...'), {
+    target: { value: 'First message' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
+
+  await waitFor(() => expect(log.scrollTop).toBe(500));
+});
+
+test('does not jump to the bottom when a stored conversation is opened', () => {
+  seed([message(), message({ id: 'm2', text: 'Second', timestamp: '2025-01-01T12:00:01.000Z' })]);
+  render(<ChatComponent currentUser="Alice" />);
+  const log = screen.getByRole('log', { name: 'Сообщения' });
+  Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 500 });
+  expect(log.scrollTop).toBe(0);
+});
+
+test('does not scroll when a message is deleted', () => {
+  seed([message(), message({ id: 'm2', text: 'Second', timestamp: '2025-01-01T12:00:01.000Z' })]);
+  render(<ChatComponent currentUser="Alice" />);
+  const log = screen.getByRole('log', { name: 'Сообщения' });
+  Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 500 });
+
+  openMessageMenu('Hello');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Удалить' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить' }));
+
+  expect(log.scrollTop).toBe(0);
+});
+
 test('rejects an oversized attachment, keeps the draft and sends nothing', async () => {
   render(<ChatComponent currentUser="Alice" />);
   const input = document.querySelector('input[type="file"]');
