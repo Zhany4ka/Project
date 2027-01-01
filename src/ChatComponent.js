@@ -1,5 +1,6 @@
 import { Message } from './Message';
 import { chatErrorMessage } from './messageRules';
+import { useChatSettings } from './hooks/useChatSettings';
 import { useMessages } from './hooks/useMessages';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import './App.css';
@@ -40,12 +41,12 @@ function ChatComponent({ currentUser, onLogout }) {
 
   useEffect(() => () => clearTimeout(targetTimer.current), []);
   const [showDevTools, setShowDevTools] = useState(false);
-  const [isSendingAllowed, setSendingAllowed] = useState(
-    localStorage.getItem("isSendingAllowed") !== "false" 
-);
-  const [isFileSendingAllowed, setFileSendingAllowed] = useState(
-    localStorage.getItem("isFileSendingAllowed") !== "false"
-);
+  const {
+    isSendingAllowed,
+    isFileSendingAllowed,
+    setSendingAllowed,
+    setFileSendingAllowed,
+  } = useChatSettings();
   const [file, setFile] = useState(null);
   const removeFile = () => {
     setFile(null);
@@ -268,11 +269,7 @@ const handleKeyPress = (event) => {
             <input 
                 type="checkbox" 
                 checked={isSendingAllowed} 
-                onChange={() => {
-                  const newState = !isSendingAllowed;
-                  setSendingAllowed(newState);
-                  localStorage.setItem("isSendingAllowed", newState.toString());
-              }} 
+                onChange={() => setSendingAllowed(!isSendingAllowed)} 
             />
             Разрешить отправку сообщений
             </label>
@@ -281,11 +278,7 @@ const handleKeyPress = (event) => {
             <input 
                 type="checkbox" 
                 checked={isFileSendingAllowed} 
-                onChange={() => {
-                    const newState = !isFileSendingAllowed;
-                    setFileSendingAllowed(newState);
-                    localStorage.setItem("isFileSendingAllowed", newState.toString());
-                }} 
+                onChange={() => setFileSendingAllowed(!isFileSendingAllowed)} 
             />
             Разрешить отправку файлов
             </label>
